@@ -1,0 +1,765 @@
+[
+  {
+    "package": "libcurl",
+    "version": "8.23.0",
+    "recipe": "packages/libcurl/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"8.23.0\""
+  },
+  {
+    "package": "zlib",
+    "version": "1.4",
+    "recipe": "packages/zlib/build.sh",
+    "license": "ZLIB",
+    "recipeVersion": "\"1.4\""
+  },
+  {
+    "package": "openssl",
+    "version": "1:3.6.5",
+    "recipe": "packages/openssl/build.sh",
+    "license": "Apache-2.0",
+    "recipeVersion": "1:3.6.5"
+  },
+  {
+    "package": "ca-certificates",
+    "version": "1:2026.12.03",
+    "recipe": "packages/ca-certificates/build.sh",
+    "license": "MPL-2.0",
+    "recipeVersion": "\"1:2026.12.03\""
+  },
+  {
+    "package": "libssh2",
+    "version": "1.11.1-2",
+    "recipe": "packages/libssh2/build.sh",
+    "license": "BSD 3-Clause",
+    "recipeVersion": "\"1.11.1\""
+  },
+  {
+    "package": "libngtcp2",
+    "version": "1.26.0",
+    "recipe": "packages/libngtcp2/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"1.26.0\""
+  },
+  {
+    "package": "libnghttp3",
+    "version": "1.19.0",
+    "recipe": "packages/libnghttp3/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"1.19.0\""
+  },
+  {
+    "package": "libnghttp2",
+    "version": "1.71.0",
+    "recipe": "packages/libnghttp2/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"1.71.0\""
+  },
+  {
+    "package": "quickjs-ng",
+    "version": "0.18.0",
+    "recipe": "packages/quickjs-ng/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"0.18.0\""
+  },
+  {
+    "package": "ffmpeg",
+    "version": "9.1-1",
+    "recipe": "packages/ffmpeg/build.sh",
+    "license": "GPL-3.0",
+    "recipeVersion": "\"9.1\""
+  },
+  {
+    "package": "xvidcore",
+    "version": "1.3.7-1",
+    "recipe": "packages/xvidcore/build.sh",
+    "license": "GPL-2.0",
+    "recipeVersion": "1.3.7"
+  },
+  {
+    "package": "vulkan-icd",
+    "version": "0.1-1",
+    "recipe": "packages/vulkan-icd/build.sh",
+    "license": "Public Domain",
+    "recipeVersion": "0.1"
+  },
+  {
+    "package": "mesa-vulkan-icd-swrast",
+    "version": "26.3.1",
+    "recipe": "packages/mesa/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"26.3.1\""
+  },
+  {
+    "package": "zstd",
+    "version": "1.6.0",
+    "recipe": "packages/zstd/build.sh",
+    "license": "GPL-2.0",
+    "recipeVersion": "\"1.6.0\""
+  },
+  {
+    "package": "liblzma",
+    "version": "5.8.5",
+    "recipe": "packages/liblzma/build.sh",
+    "license": "LGPL-2.1, GPL-2.0, GPL-3.0",
+    "recipeVersion": "\"5.8.5\""
+  },
+  {
+    "package": "vulkan-loader-generic",
+    "version": "1.4.370",
+    "recipe": "packages/vulkan-loader-generic/build.sh",
+    "license": "Apache-2.0",
+    "recipeVersion": "\"1.4.370\""
+  },
+  {
+    "package": "ncurses",
+    "version": "6.6.20260307+really6.5.20250830",
+    "recipe": "packages/ncurses/build.sh",
+    "license": "MIT",
+    "recipeVersion": "(6.6.20260307+really6.5.20250830"
+  },
+  {
+    "package": "libwayland",
+    "version": "1.26.0",
+    "recipe": "packages/libwayland/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"1.26.0\""
+  },
+  {
+    "package": "libxml2",
+    "version": "2.15.4-1",
+    "recipe": "packages/libxml2/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"2.15.4\""
+  },
+  {
+    "package": "libiconv",
+    "version": "1.19.1",
+    "recipe": "packages/libiconv/build.sh",
+    "license": "LGPL-2.1, GPL-3.0",
+    "recipeVersion": "\"1.19.1\""
+  },
+  {
+    "package": "libandroid-glob",
+    "version": "0.6-3",
+    "recipe": "packages/libandroid-glob/build.sh",
+    "license": "BSD 3-Clause",
+    "recipeVersion": "0.6"
+  },
+  {
+    "package": "libffi",
+    "version": "3.8.2",
+    "recipe": "packages/libffi/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"3.8.2\""
+  },
+  {
+    "package": "libexpat",
+    "version": "2.11.0",
+    "recipe": "packages/libexpat/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"2.11.0\""
+  },
+  {
+    "package": "libandroid-support",
+    "version": "29-1",
+    "recipe": "packages/libandroid-support/build.sh",
+    "license": "Apache-2.0, MIT",
+    "recipeVersion": "(29"
+  },
+  {
+    "package": "libxshmfence",
+    "version": "1.3.3-1",
+    "recipe": "packages/libxshmfence/build.sh",
+    "license": "HPND",
+    "recipeVersion": "\"1.3.3\""
+  },
+  {
+    "package": "libxcb",
+    "version": "1.17.0-1",
+    "recipe": "packages/libxcb/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"1.17.0\""
+  },
+  {
+    "package": "libxdmcp",
+    "version": "1.1.5-2",
+    "recipe": "packages/libxdmcp/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"1.1.5\""
+  },
+  {
+    "package": "libxau",
+    "version": "1.0.12-2",
+    "recipe": "packages/libxau/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"1.0.12\""
+  },
+  {
+    "package": "libx11",
+    "version": "1.8.14",
+    "recipe": "packages/libx11/build.sh",
+    "license": "MIT, X11",
+    "recipeVersion": "\"1.8.14\""
+  },
+  {
+    "package": "xorgproto",
+    "version": "2026.1",
+    "recipe": "packages/xorgproto/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"2026.1\""
+  },
+  {
+    "package": "xorg-util-macros",
+    "version": "1.20.2",
+    "recipe": "packages/xorg-util-macros/build.sh",
+    "license": "HPND, MIT",
+    "recipeVersion": "\"1.20.2\""
+  },
+  {
+    "package": "libllvm",
+    "version": "21.1.8-3",
+    "recipe": "packages/libllvm/build.sh",
+    "license": "Apache-2.0, NCSA",
+    "recipeVersion": "\"21.1.8\""
+  },
+  {
+    "package": "libc++",
+    "version": "30",
+    "recipe": "packages/libc++/build.sh",
+    "license": "NCSA",
+    "recipeVersion": "30"
+  },
+  {
+    "package": "libdrm",
+    "version": "2.4.134",
+    "recipe": "packages/libdrm/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"2.4.134\""
+  },
+  {
+    "package": "libandroid-shmem",
+    "version": "0.7",
+    "recipe": "packages/libandroid-shmem/build.sh",
+    "license": "BSD 3-Clause",
+    "recipeVersion": "0.7"
+  },
+  {
+    "package": "svt-av1",
+    "version": "4.3.0",
+    "recipe": "packages/svt-av1/build.sh",
+    "license": "custom",
+    "recipeVersion": "\"4.3.0\""
+  },
+  {
+    "package": "rubberband",
+    "version": "4.0.0-1",
+    "recipe": "packages/rubberband/build.sh",
+    "license": "GPL-2.0",
+    "recipeVersion": "\"4.0.0\""
+  },
+  {
+    "package": "libsndfile",
+    "version": "1.2.2-3",
+    "recipe": "packages/libsndfile/build.sh",
+    "license": "LGPL-2.1",
+    "recipeVersion": "\"1.2.2\""
+  },
+  {
+    "package": "libvorbis",
+    "version": "1.3.7-4",
+    "recipe": "packages/libvorbis/build.sh",
+    "license": "BSD 3-Clause",
+    "recipeVersion": "1.3.7"
+  },
+  {
+    "package": "libogg",
+    "version": "1.3.6-1",
+    "recipe": "packages/libogg/build.sh",
+    "license": "BSD 3-Clause",
+    "recipeVersion": "\"1.3.6\""
+  },
+  {
+    "package": "libopus",
+    "version": "1.6.1",
+    "recipe": "packages/libopus/build.sh",
+    "license": "BSD 3-Clause",
+    "recipeVersion": "1.6.1"
+  },
+  {
+    "package": "libmpg123",
+    "version": "1.33.7",
+    "recipe": "packages/libmpg123/build.sh",
+    "license": "LGPL-2.1",
+    "recipeVersion": "\"1.33.7\""
+  },
+  {
+    "package": "libmp3lame",
+    "version": "4.0-1",
+    "recipe": "packages/libmp3lame/build.sh",
+    "license": "LGPL-2.0",
+    "recipeVersion": "4.0"
+  },
+  {
+    "package": "libflac",
+    "version": "1.5.0-1",
+    "recipe": "packages/libflac/build.sh",
+    "license": "GPL-2.0, LGPL-2.1, BSD 3-Clause",
+    "recipeVersion": "\"1.5.0\""
+  },
+  {
+    "package": "libsamplerate",
+    "version": "0.2.2-4",
+    "recipe": "packages/libsamplerate/build.sh",
+    "license": "BSD 2-Clause",
+    "recipeVersion": "0.2.2"
+  },
+  {
+    "package": "fftw",
+    "version": "3.3.11",
+    "recipe": "packages/fftw/build.sh",
+    "license": "GPL-2.0",
+    "recipeVersion": "3.3.11"
+  },
+  {
+    "package": "ocl-icd",
+    "version": "2.3.5",
+    "recipe": "packages/ocl-icd/build.sh",
+    "license": "BSD 2-Clause",
+    "recipeVersion": "\"2.3.5\""
+  },
+  {
+    "package": "littlecms",
+    "version": "2.20",
+    "recipe": "packages/littlecms/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"2.20\""
+  },
+  {
+    "package": "libzmq",
+    "version": "4.3.5-2",
+    "recipe": "packages/libzmq/build.sh",
+    "license": "LGPL-2.0",
+    "recipeVersion": "\"4.3.5\""
+  },
+  {
+    "package": "libsodium",
+    "version": "1.0.22-1",
+    "recipe": "packages/libsodium/build.sh",
+    "license": "ISC",
+    "recipeVersion": "\"1.0.22\""
+  },
+  {
+    "package": "libzimg",
+    "version": "3.0.6",
+    "recipe": "packages/libzimg/build.sh",
+    "license": "WTFPL",
+    "recipeVersion": "\"3.0.6\""
+  },
+  {
+    "package": "libx265",
+    "version": "4.3",
+    "recipe": "packages/libx265/build.sh",
+    "license": "GPL-2.0",
+    "recipeVersion": "\"4.3\""
+  },
+  {
+    "package": "libandroid-posix-semaphore",
+    "version": "0.1-4",
+    "recipe": "packages/libandroid-posix-semaphore/build.sh",
+    "license": "MIT",
+    "recipeVersion": "0.1"
+  },
+  {
+    "package": "libx264",
+    "version": "1:0.164.3191-1",
+    "recipe": "packages/libx264/build.sh",
+    "license": "GPL-2.0",
+    "recipeVersion": "\"1:0.164.3191\""
+  },
+  {
+    "package": "libwebp",
+    "version": "1.6.0.0.0.1+really1.6.0",
+    "recipe": "packages/libwebp/build.sh",
+    "license": "BSD 3-Clause",
+    "recipeVersion": "\"1.6.0.0.0.1+really1.6.0\""
+  },
+  {
+    "package": "libtiff",
+    "version": "4.7.2",
+    "recipe": "packages/libtiff/build.sh",
+    "license": "custom",
+    "recipeVersion": "\"4.7.2\""
+  },
+  {
+    "package": "libjpeg-turbo",
+    "version": "3.2.1",
+    "recipe": "packages/libjpeg-turbo/build.sh",
+    "license": "IJG, BSD 3-Clause, ZLIB",
+    "recipeVersion": "\"3.2.1\""
+  },
+  {
+    "package": "libpng",
+    "version": "1.6.59",
+    "recipe": "packages/libpng/build.sh",
+    "license": "Libpng",
+    "recipeVersion": "\"1.6.59\""
+  },
+  {
+    "package": "giflib",
+    "version": "6.1.3",
+    "recipe": "packages/giflib/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"6.1.3\""
+  },
+  {
+    "package": "libvpx",
+    "version": "1:1.17.0",
+    "recipe": "packages/libvpx/build.sh",
+    "license": "BSD 3-Clause",
+    "recipeVersion": "\"1:1.17.0\""
+  },
+  {
+    "package": "libvo-amrwbenc",
+    "version": "0.1.3-2",
+    "recipe": "packages/libvo-amrwbenc/build.sh",
+    "license": "Apache-2.0",
+    "recipeVersion": "0.1.3"
+  },
+  {
+    "package": "libvmaf",
+    "version": "3.2.1",
+    "recipe": "packages/libvmaf/build.sh",
+    "license": "custom",
+    "recipeVersion": "\"3.2.1\""
+  },
+  {
+    "package": "libvidstab",
+    "version": "1.1.2",
+    "recipe": "packages/libvidstab/build.sh",
+    "license": "GPL-2.0",
+    "recipeVersion": "\"1.1.2\""
+  },
+  {
+    "package": "libv4l",
+    "version": "1.32.0-1",
+    "recipe": "packages/libv4l/build.sh",
+    "license": "LGPL-2.1",
+    "recipeVersion": "1.32.0"
+  },
+  {
+    "package": "libandroid-execinfo",
+    "version": "0.1-3",
+    "recipe": "packages/libandroid-execinfo/build.sh",
+    "license": "BSD 2-Clause",
+    "recipeVersion": "0.1"
+  },
+  {
+    "package": "libtheora",
+    "version": "1.2.0-1",
+    "recipe": "packages/libtheora/build.sh",
+    "license": "BSD",
+    "recipeVersion": "1.2.0"
+  },
+  {
+    "package": "libssh",
+    "version": "0.12.2",
+    "recipe": "packages/libssh/build.sh",
+    "license": "LGPL-2.1, BSD 2-Clause",
+    "recipeVersion": "\"0.12.2\""
+  },
+  {
+    "package": "libsrt",
+    "version": "1.5.7",
+    "recipe": "packages/libsrt/build.sh",
+    "license": "MPL-2.0",
+    "recipeVersion": "\"1.5.7\""
+  },
+  {
+    "package": "libsoxr",
+    "version": "0.1.3-8",
+    "recipe": "packages/libsoxr/build.sh",
+    "license": "LGPL-2.1",
+    "recipeVersion": "\"0.1.3\""
+  },
+  {
+    "package": "librav1e",
+    "version": "0.8.1",
+    "recipe": "packages/librav1e/build.sh",
+    "license": "BSD 2-Clause",
+    "recipeVersion": "\"0.8.1\""
+  },
+  {
+    "package": "libplacebo",
+    "version": "7.387.0",
+    "recipe": "packages/libplacebo/build.sh",
+    "license": "LGPL-2.1",
+    "recipeVersion": "\"7.387.0\""
+  },
+  {
+    "package": "python",
+    "version": "3.14.10-2",
+    "recipe": "packages/python/build.sh",
+    "license": "custom",
+    "recipeVersion": "("
+  },
+  {
+    "package": "readline",
+    "version": "8.3.6",
+    "recipe": "packages/readline/build.sh",
+    "license": "GPL-3.0",
+    "recipeVersion": "8.3.6"
+  },
+  {
+    "package": "ncurses-ui-libs",
+    "version": "6.6.20260307+really6.5.20250830",
+    "recipe": "packages/ncurses/build.sh",
+    "license": "MIT",
+    "recipeVersion": "(6.6.20260307+really6.5.20250830"
+  },
+  {
+    "package": "libsqlite",
+    "version": "3.54.1-2",
+    "recipe": "packages/libsqlite/build.sh",
+    "license": "Public Domain",
+    "recipeVersion": "\"3.54.1\""
+  },
+  {
+    "package": "libcrypt",
+    "version": "0.2-6",
+    "recipe": "packages/libcrypt/build.sh",
+    "license": "BSD 2-Clause",
+    "recipeVersion": "0.2"
+  },
+  {
+    "package": "libbz2",
+    "version": "1.0.8-8",
+    "recipe": "packages/libbz2/build.sh",
+    "license": "BSD",
+    "recipeVersion": "1.0.8"
+  },
+  {
+    "package": "gdbm",
+    "version": "1.26-1",
+    "recipe": "packages/gdbm/build.sh",
+    "license": "GPL-3.0",
+    "recipeVersion": "\"1.26\""
+  },
+  {
+    "package": "glslang",
+    "version": "16.7.0",
+    "recipe": "packages/glslang/build.sh",
+    "license": "BSD",
+    "recipeVersion": "\"16.7.0\""
+  },
+  {
+    "package": "libopenmpt",
+    "version": "0.8.10",
+    "recipe": "packages/libopenmpt/build.sh",
+    "license": "BSD 3-Clause",
+    "recipeVersion": "\"0.8.10\""
+  },
+  {
+    "package": "libopencore-amr",
+    "version": "0.1.6-1",
+    "recipe": "packages/libopencore-amr/build.sh",
+    "license": "Apache-2.0",
+    "recipeVersion": "0.1.6"
+  },
+  {
+    "package": "libmysofa",
+    "version": "1.3.5",
+    "recipe": "packages/libmysofa/build.sh",
+    "license": "BSD 3-Clause",
+    "recipeVersion": "\"1.3.5\""
+  },
+  {
+    "package": "libjxl",
+    "version": "0.13.0",
+    "recipe": "packages/libjxl/build.sh",
+    "license": "BSD 3-Clause",
+    "recipeVersion": "\"0.13.0\""
+  },
+  {
+    "package": "highway",
+    "version": "1.4.0-1",
+    "recipe": "packages/highway/build.sh",
+    "license": "Apache-2.0, BSD 3-Clause",
+    "recipeVersion": "\"1.4.0\""
+  },
+  {
+    "package": "glib",
+    "version": "2.90.2",
+    "recipe": "packages/glib/build.sh",
+    "license": "LGPL-2.1",
+    "recipeVersion": "\"2.90.2\""
+  },
+  {
+    "package": "resolv-conf",
+    "version": "1.3-1",
+    "recipe": "packages/resolv-conf/build.sh",
+    "license": "Public Domain",
+    "recipeVersion": "1.3"
+  },
+  {
+    "package": "pcre2",
+    "version": "10.49",
+    "recipe": "packages/pcre2/build.sh",
+    "license": "BSD 3-Clause",
+    "recipeVersion": "\"10.49\""
+  },
+  {
+    "package": "brotli",
+    "version": "1.2.1",
+    "recipe": "packages/brotli/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"1.2.1\""
+  },
+  {
+    "package": "libdvdread",
+    "version": "7.1.1",
+    "recipe": "packages/libdvdread/build.sh",
+    "license": "GPL-2.0",
+    "recipeVersion": "\"7.1.1\""
+  },
+  {
+    "package": "libdvdnav",
+    "version": "7.0.0",
+    "recipe": "packages/libdvdnav/build.sh",
+    "license": "GPL-2.0",
+    "recipeVersion": "\"7.0.0\""
+  },
+  {
+    "package": "libdav1d",
+    "version": "1.5.5",
+    "recipe": "packages/libdav1d/build.sh",
+    "license": "BSD 2-Clause",
+    "recipeVersion": "\"1.5.5\""
+  },
+  {
+    "package": "libbs2b",
+    "version": "3.1.0-2",
+    "recipe": "packages/libbs2b/build.sh",
+    "license": "MIT",
+    "recipeVersion": "3.1.0"
+  },
+  {
+    "package": "libbluray",
+    "version": "1.5.2",
+    "recipe": "packages/libbluray/build.sh",
+    "license": "LGPL-2.1",
+    "recipeVersion": "\"1.5.2\""
+  },
+  {
+    "package": "libudfread",
+    "version": "1.2.0",
+    "recipe": "packages/libudfread/build.sh",
+    "license": "LGPL-2.1",
+    "recipeVersion": "\"1.2.0\""
+  },
+  {
+    "package": "freetype",
+    "version": "2.15.0",
+    "recipe": "packages/freetype/build.sh",
+    "license": "GPL-2.0",
+    "recipeVersion": "\"2.15.0\""
+  },
+  {
+    "package": "fontconfig",
+    "version": "2.18.4",
+    "recipe": "packages/fontconfig/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"2.18.4\""
+  },
+  {
+    "package": "ttf-dejavu",
+    "version": "2.37-8",
+    "recipe": "packages/ttf-dejavu/build.sh",
+    "license": "MIT",
+    "recipeVersion": "2.37"
+  },
+  {
+    "package": "libass",
+    "version": "0.17.5",
+    "recipe": "packages/libass/build.sh",
+    "license": "BSD",
+    "recipeVersion": "\"0.17.5\""
+  },
+  {
+    "package": "harfbuzz",
+    "version": "15.2.0",
+    "recipe": "packages/harfbuzz/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"15.2.0\""
+  },
+  {
+    "package": "libgraphite",
+    "version": "1.3.15",
+    "recipe": "packages/libgraphite/build.sh",
+    "license": "LGPL-2.0",
+    "recipeVersion": "\"1.3.15\""
+  },
+  {
+    "package": "libcairo",
+    "version": "1.18.6",
+    "recipe": "packages/libcairo/build.sh",
+    "license": "LGPL-2.1",
+    "recipeVersion": "\"1.18.6\""
+  },
+  {
+    "package": "libxrender",
+    "version": "0.9.13",
+    "recipe": "packages/libxrender/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"0.9.13\""
+  },
+  {
+    "package": "libxext",
+    "version": "1.3.7",
+    "recipe": "packages/libxext/build.sh",
+    "license": "MIT, HPND, ISC",
+    "recipeVersion": "\"1.3.7\""
+  },
+  {
+    "package": "libpixman",
+    "version": "0.46.4-1",
+    "recipe": "packages/libpixman/build.sh",
+    "license": "MIT",
+    "recipeVersion": "\"0.46.4\""
+  },
+  {
+    "package": "liblzo",
+    "version": "2.10-5",
+    "recipe": "packages/liblzo/build.sh",
+    "license": "GPL-2.0",
+    "recipeVersion": "\"2.10\""
+  },
+  {
+    "package": "fribidi",
+    "version": "1.0.18",
+    "recipe": "packages/fribidi/build.sh",
+    "license": "LGPL-2.0",
+    "recipeVersion": "\"1.0.18\""
+  },
+  {
+    "package": "libandroid-stub",
+    "version": "30-3",
+    "recipe": "packages/libandroid-stub/build.sh",
+    "license": "NCSA",
+    "recipeVersion": "30"
+  },
+  {
+    "package": "libaom",
+    "version": "3.15.3",
+    "recipe": "packages/libaom/build.sh",
+    "license": "BSD 2-Clause",
+    "recipeVersion": "\"3.15.3\""
+  },
+  {
+    "package": "game-music-emu",
+    "version": "0.6.6",
+    "recipe": "packages/game-music-emu/build.sh",
+    "license": "LGPL-2.1",
+    "recipeVersion": "\"0.6.6\""
+  }
+]

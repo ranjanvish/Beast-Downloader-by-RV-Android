@@ -1,0 +1,15 @@
+tools/
+signing/
+local.properties
+.gradle/
+.kotlin/
+**/build/
+**/__pycache__/
+*.p12
+*.jks
+*.keystore
+release.properties
+*.apk
+work/runtime-refresh/packages/
+app/src/main/jniLibs/
+app/src/main/assets/runtime/*.zip
