@@ -66,20 +66,32 @@ class MainActivity:ComponentActivity(){
  private fun command(req:JSONObject):Any {
   val op=req.getString("action");val body=req.optJSONObject("body")?:JSONObject();val id=body.optString("id")
   return when(op){
-   "snapshot" -> JSONObject().put("items",JSONArray(Store.all())).put("settings",JSONObject(Store.settings.toString())).put("revision",Store.revision).put("shared",shared.also{shared=""}).put("version","1.0.3")
-   "add" -> {val links=body.getString("text").split(Regex("\\s+")).filter{it.isNotBlank()};require(links.size in 1..100){"Paste 1–100 links"};val ids=JSONArray();for(link in links)ids.put(Store.add(link));ids}
+   "snapshot" -> Store.snapshot(body.optLong("revision",-1)).put("settings",JSONObject(Store.settings.toString())).put("shared",shared.also{shared=""}).put("version","3.0.2")
+   "add" -> Store.addBatch(body.getJSONArray("entries"))
    "fetch" -> {require(Store.get(id).optString("status") !in listOf("fetching","downloading","queued"));Store.update(id){it.put("status","fetching").put("error","")};try{Engine.inspect(id)}catch(e:Exception){Store.update(id){it.put("status","failed").put("error",(e.message?:"Could not fetch").takeLast(500))};throw e};true}
+   "subscribe" -> {Store.subscription(body.getString("url"),false);true}
+   "unsubscribe" -> {Store.subscription(body.getString("url"),true);true}
+   "checkFeed" -> {val url=body.getString("url");require(Store.settings.optJSONObject("subscriptions")?.has(url)==true);Store.importFeed(url,Engine.playlist(url))}
    "playlist" -> {val ids=JSONArray();for(link in Engine.playlist(body.getString("url")))ids.put(Store.add(link));ids}
    "patch" -> {Store.patch(id,body.getJSONObject("patch"));true}
    "select" -> {Store.update(id){it.put("selected",body.getBoolean("selected"))};true}
    "start" -> {DownloadService.start(this,id);true}
    "pause" -> {Store.update(id){it.put("status","paused")};Engine.cancel(id);true}
    "cancel" -> {Store.update(id){it.put("status","cancelled")};Engine.cancel(id);true}
+   "relink" -> {Store.relink(id,body.getString("url"));true}
    "remove" -> {Store.remove(id);true}
    "preview" -> {require(Store.get(id).optJSONObject("info")!=null){"Fetch first"};runOnUiThread{startActivity(Intent(this,PreviewActivity::class.java).putExtra("id",id))};true}
    "folder" -> {runOnUiThread{folderPicker.launch(null)};true}
    "settings" -> {Store.settings.put("editorCompatible",body.optBoolean("editorCompatible")).put("wifiOnly",body.optBoolean("wifiOnly")).put("concurrency",body.optInt("concurrency",2).coerceIn(1,3));Store.save();true}
    "clipboard" -> {val result=java.util.concurrent.CompletableFuture<String>();runOnUiThread{val cm=getSystemService(ClipboardManager::class.java);result.complete(cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty().take(16000))};result.get(5,java.util.concurrent.TimeUnit.SECONDS)}
+   "open" -> {
+    val files=Store.get(id).getJSONArray("files")
+    val file=(0 until files.length()).map{files.getJSONObject(it)}.firstOrNull{it.optString("name").startsWith("media.")}?:files.getJSONObject(0)
+    val uri=Uri.parse(file.getString("uri"))
+    val mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.getString("name").substringAfterLast('.'))?:"application/octet-stream"
+    runOnUiThread{try{startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))}catch(e:android.content.ActivityNotFoundException){android.widget.Toast.makeText(this,"No app can open this file",android.widget.Toast.LENGTH_SHORT).show()}}
+    true
+   }
    "share" -> {val row=Store.get(id);val files=row.optJSONArray("files")?:error("No saved files");val uris=ArrayList<Uri>();for(i in 0 until files.length()){val f=files.getJSONObject(i);uris.add(Uri.parse(f.getString("uri")))};runOnUiThread{val intent=Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);intent.clipData=ClipData.newUri(contentResolver,"Download",uris.first()).also{c->uris.drop(1).forEach{c.addItem(ClipData.Item(it))}};startActivity(Intent.createChooser(intent,"Share downloaded files"))};true}
    else -> error("Unsupported action")
   }

@@ -1,11 +1,11 @@
 "use strict";
 const $=id=>document.getElementById(id);let sequence=0;const pending=new Map();let items=[],settings={},revision=-1,editing=null,history=false,limit=60;
-function rpc(action,body={}){return new Promise((resolve,reject)=>{const request=++sequence;const timer=setTimeout(()=>{pending.delete(request);reject(Error('Operation timed out. Check the queue before retrying.'))},180000);pending.set(request,{resolve,reject,timer});Beast.postMessage(JSON.stringify({request,action,body}));})}
+function rpc(action,body={}){return new Promise((resolve,reject)=>{if(JSON.stringify(body).length>64000){reject(Error('Paste a smaller batch'));return}const request=++sequence;const timer=setTimeout(()=>{pending.delete(request);reject(Error('Operation timed out. Check the queue before retrying.'))},180000);pending.set(request,{resolve,reject,timer});Beast.postMessage(JSON.stringify({request,action,body}));})}
 Beast.onmessage=event=>{const value=JSON.parse(event.data);const task=pending.get(value.request);if(!task)return;pending.delete(value.request);clearTimeout(task.timer);value.ok?task.resolve(value.data):task.reject(Error(value.error));};
 let toastTimer;function toast(message){$('toast').textContent=message;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),5000)}
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
 function button(text,cls,run){const b=el('button',cls,text);b.type='button';b.onclick=async()=>{b.disabled=true;try{await run();await refresh()}catch(e){toast(e.message)}finally{b.disabled=false}};return b}
-async function refresh(){try{const snapshot=await rpc('snapshot');if(snapshot.shared){$('links').value=snapshot.shared;toast('Shared link added. Tap Fetch links to inspect it.')}settings=snapshot.settings;if(snapshot.revision!==revision){revision=snapshot.revision;items=snapshot.items;render()}}catch(e){toast(e.message)}}
+async function refresh(){try{const snapshot=await rpc('snapshot',{revision});if(snapshot.shared){$('links').value=snapshot.shared;toast('Shared link added. Tap Fetch links to inspect it.')}settings=snapshot.settings;if(snapshot.items && snapshot.revision>revision){revision=snapshot.revision;items=snapshot.items;render()}}catch(e){toast(e.message)}}
 window.nativeEvent=value=>{if(value.event==='share'){$('links').value=value.text;toast('Tap Fetch links when ready.')}else refresh()};
 function size(n){if(!n)return 'Size varies';const u=['B','KB','MB','GB'];let i=0;while(n>=1024&&i<3){n/=1024;i++}return n.toFixed(i?1:0)+' '+u[i]}
 function duration(n){if(!n)return '';return Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')}
@@ -16,10 +16,18 @@ function render(){document.body.classList.toggle('has-items',items.length>0);con
  const actions=el('div','card-actions');const active=['queued','downloading','fetching'].includes(r.status);
  if(r.status==='fetching')actions.append(el('span','hint','Fetching media information…'));
  else if(active){actions.append(button('Ⅱ Pause','secondary',()=>rpc('pause',{id:r.id})),button('Cancel','secondary',()=>rpc('cancel',{id:r.id})))}
- else {if(!r.info)actions.append(button('Fetch','primary',()=>fetchOne(r.id)));else {actions.append(button('Options','secondary',()=>openEditor(r.id)),button(r.status==='paused'?'↓ Resume':r.status==='completed'?'↓ Again':'↓ Download','primary',()=>rpc('start',{id:r.id})));if(r.status==='completed')actions.append(button('Share','secondary',()=>rpc('share',{id:r.id})));actions.append(button('↻','secondary',()=>fetchOne(r.id)))}actions.append(button('×','secondary remove',async()=>{if(confirm('Remove this item from history? Saved files are kept.'))await rpc('remove',{id:r.id})}))}card.append(actions);$('items').append(card)
+ else {if(!r.info)actions.append(button('Fetch','primary',()=>fetchOne(r.id)));else {actions.append(button('Options','secondary',()=>openEditor(r.id)),button(r.status==='paused'?'↓ Resume':r.status==='completed'?'↓ Again':'↓ Download','primary',()=>rpc('start',{id:r.id})));if(r.status==='completed')actions.append(button('Open file','secondary',()=>rpc('open',{id:r.id})),button('Share','secondary',()=>rpc('share',{id:r.id})));actions.append(button('↻','secondary',()=>fetchOne(r.id)))}actions.append(button('Relink','secondary',()=>{editing=r.id;$('replacement').value=r.url;$('relinkDialog').showModal()}));actions.append(button('×','secondary remove',async()=>{if(confirm('Remove this item from history? Saved files are kept.'))await rpc('remove',{id:r.id})}))}card.append(actions);$('items').append(card)
  }}
+$('relinkForm').onsubmit=async event=>{
+ event.preventDefault();
+ const id=editing;
+ try{await rpc('relink',{id,url:$('replacement').value.trim()});$('relinkDialog').close();await fetchOne(id);await refresh()}catch(e){toast(e.message)}
+};
 async function fetchOne(id){const promise=rpc('fetch',{id});setTimeout(refresh,150);await promise}
-async function addLinks(){const text=$('links').value.trim();if(!text){toast('Paste a public HTTPS link first');return}const ids=await rpc('add',{text});$('links').value='';await refresh();toast('Fetching '+ids.length+' items…');for(let i=0;i<ids.length;i+=2)await Promise.all(ids.slice(i,i+2).map(id=>fetchOne(id).catch(e=>toast(e.message))));await refresh()}
+async function addLinks(){const text=$('links').value.trim();if(!text){toast('Paste a public HTTPS link first');return}const parsed=parseClipPaste(text);
+ if(parsed.invalid.length)throw Error('Check pasted text: '+parsed.invalid[0]);
+ const entries=parsed.entries.map(({url,hint={}})=>{if(hint.review)throw Error('Check clip timing: '+hint.review);return {url,start:hint.start||0,end:hint.end||0,last:hint.last||0}});
+ const ids=await rpc('add',{entries});$('links').value='';await refresh();toast('Fetching '+ids.length+' items…');for(let i=0;i<ids.length;i+=2)await Promise.all(ids.slice(i,i+2).map(id=>fetchOne(id).catch(e=>toast(e.message))));await refresh()}
 $('fetch').onclick=async()=>{const b=$('fetch');b.disabled=true;try{await addLinks()}catch(e){toast(e.message)}finally{b.disabled=false}};
 $('paste').onclick=()=>rpc('clipboard').then(text=>{$('links').value=text||'';if(!text)toast('Clipboard is empty')}).catch(e=>toast(e.message));
 $('playlist').onclick=async()=>{const url=$('links').value.trim();if(!url||/\s/.test(url)){toast('Paste one playlist link');return}const b=$('playlist');b.disabled=true;try{toast('Reading up to 100 playlist entries…');const ids=await rpc('playlist',{url});$('links').value='';await refresh();for(let i=0;i<ids.length;i+=2)await Promise.all(ids.slice(i,i+2).map(id=>fetchOne(id).catch(e=>toast(e.message))));toast(ids.length+' items added');await refresh()}catch(e){toast(e.message)}finally{b.disabled=false}};
@@ -33,6 +41,18 @@ async function saveEditor(){const patch={};for(const input of $('fields').queryS
 $('editForm').onsubmit=async e=>{e.preventDefault();try{await saveEditor();$('editor').close();toast('Settings saved')}catch(e){toast(e.message)}};
 $('editPreview').onclick=async()=>{try{await saveEditor();await rpc('preview',{id:editing});$('editor').close()}catch(e){toast(e.message)}};
 for(const b of document.querySelectorAll('.close'))b.onclick=()=>b.closest('dialog').close();
-$('settingsTab').onclick=()=>{$('wifi').checked=!!settings.wifiOnly;$('editorCompatible').checked=!!settings.editorCompatible;$('concurrency').value=settings.concurrency||2;$('folderLabel').textContent=settings.folder?'Your chosen Android folder':'Downloads / Beast Downloader by RV';$('settings').showModal()};$('chooseFolder').onclick=()=>rpc('folder').catch(e=>toast(e.message));$('saveSettings').onclick=async()=>{try{await rpc('settings',{wifiOnly:$('wifi').checked,editorCompatible:$('editorCompatible').checked,concurrency:Number($('concurrency').value)});$('settings').close();toast('Preferences saved');await refresh()}catch(e){toast(e.message)}};
+async function showFeeds(){
+ const panel=$('feeds');panel.replaceChildren();
+ for(const url of Object.keys(settings.subscriptions||{})){
+  const row=el('div','setting');row.append(el('p','source',url));
+  row.append(button('Check for new items','secondary',async()=>{
+   const ids=await rpc('checkFeed',{url});
+   toast(ids.length+' new items');for(const id of ids)await fetchOne(id).catch(e=>toast(e.message));
+  }),button('Unsubscribe','secondary',async()=>{await rpc('unsubscribe',{url});await refresh();showFeeds()}));
+  panel.append(row);
+ }
+}
+$('followFeed').onclick=async()=>{try{await rpc('subscribe',{url:$('feedUrl').value.trim()});$('feedUrl').value='';await refresh();showFeeds()}catch(e){toast(e.message)}};
+$('settingsTab').onclick=()=>{showFeeds();$('wifi').checked=!!settings.wifiOnly;$('editorCompatible').checked=!!settings.editorCompatible;$('concurrency').value=settings.concurrency||2;$('folderLabel').textContent=settings.folder?'Your chosen Android folder':'Downloads / Beast Downloader by RV';$('settings').showModal()};$('chooseFolder').onclick=()=>rpc('folder').catch(e=>toast(e.message));$('saveSettings').onclick=async()=>{try{await rpc('settings',{wifiOnly:$('wifi').checked,editorCompatible:$('editorCompatible').checked,concurrency:Number($('concurrency').value)});$('settings').close();toast('Preferences saved');await refresh()}catch(e){toast(e.message)}};
 let theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.dataset.theme=theme;$('theme').onclick=()=>{theme=theme==='dark'?'light':'dark';localStorage.setItem('theme',theme);document.documentElement.dataset.theme=theme};
 refresh();setInterval(()=>{if(!document.hidden)refresh()},1500);

@@ -28,20 +28,24 @@ object NativeEngine {
  private var initialized=false
  private data class Running(val process:Process,val pid:File)
  private val active=ConcurrentHashMap<String,Running>()
+ private fun copyVerified(input:java.io.InputStream,target:File,expected:String) {
+  val hash=MessageDigest.getInstance("SHA-256")
+  java.security.DigestInputStream(input,hash).use{stream->target.outputStream().buffered(65536).use{stream.copyTo(it,65536)}}
+  check(hash.digest().joinToString(""){"%02x".format(it)}==expected){"Runtime integrity verification failed"}
+ }
  private fun digest(file:File):String {val d=MessageDigest.getInstance("SHA-256");file.inputStream().use{input->val buffer=ByteArray(65536);while(true){val n=input.read(buffer);if(n<0)break;d.update(buffer,0,n)}};return d.digest().joinToString(""){"%02x".format(it)}}
  @Synchronized fun init(c:Context){
   if(initialized)return
   context=c.applicationContext
   val index=JSONObject(c.assets.open("runtime/index.json").bufferedReader().use{it.readText()})
-  val abi=Build.SUPPORTED_ABIS.firstOrNull{index.has(it)}?:error("This processor is not supported")
+  val abi=when(File(c.applicationInfo.nativeLibraryDir).name){ "arm64" -> "arm64-v8a"; "arm" -> "armeabi-v7a"; else -> error("This installation requires an ARM processor") }
   val hash=index.getString(abi);require(Regex("[a-f0-9]{64}").matches(hash))
   runtime=File(c.noBackupFilesDir,"runtime/${hash.take(20)}")
   if(!File(runtime,".complete").exists()){
    require(c.noBackupFilesDir.usableSpace>1400L*1024*1024){"At least 1.4 GB free space is needed to prepare the media engine"}
    runtime.mkdirs()
    val archive=File(c.cacheDir,"runtime-$abi.zip")
-   c.assets.open("runtime/$abi.zip").use{input->archive.outputStream().use{input.copyTo(it)}}
-   check(digest(archive)==hash){"Runtime integrity verification failed"}
+   copyVerified(c.assets.open("runtime/$abi.zip"),archive,hash)
    val objects=File(runtime,"objects").apply{mkdirs()}
    ZipFile(archive).use{zip->
     val manifest=JSONObject(zip.getInputStream(zip.getEntry("manifest.json")).bufferedReader().use{it.readText()}).getJSONObject("files")
@@ -51,7 +55,7 @@ object NativeEngine {
      val entry=entries.nextElement();if(!entry.name.startsWith("objects/"))continue
      val name=entry.name.removePrefix("objects/");require(Regex("[a-f0-9]{64}").matches(name));require(entry.size in 0..512L*1024*1024)
      total+=entry.size;require(total<1200L*1024*1024)
-     val file=File(objects,name);zip.getInputStream(entry).use{input->file.outputStream().use{input.copyTo(it)}};check(digest(file)==name)
+     val file=File(objects,name);copyVerified(zip.getInputStream(entry),file,name)
     }
     for(name in manifest.keys()){
      require(name.startsWith("usr/") && !name.contains('\\') && name.split('/').none{it==".." || it.isEmpty()})

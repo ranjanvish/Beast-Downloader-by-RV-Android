@@ -2,14 +2,15 @@ import java.util.Properties
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
  namespace = "com.rv.bistdownloader"
+ androidResources { ignoreAssetsPattern = "x86.zip:x86_64.zip:__pycache__:!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~" }
  compileSdk = 36
  defaultConfig {
   applicationId = "com.rv.bistdownloader"
   minSdk = 33
   targetSdk = 36
-  versionCode = 4
-  versionName = "1.0.3"
-  ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86") }
+  versionCode = 7
+  versionName = "3.0.2"
+  ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
  }
  signingConfigs { create("localRelease") {

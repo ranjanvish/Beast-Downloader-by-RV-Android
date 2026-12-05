@@ -44,11 +44,11 @@ object Engine {
   return JSONArray().put(f)
  }
  fun inspect(id:String) {
-  init(Store.context)
   val row=Store.get(id);val url=Safety.publicUrl(row.getString("url"))
   if(imageLink(url)) {
    Store.update(id){it.put("title",Uri.parse(url).lastPathSegment?:"Image").put("info",JSONObject().put("duration",0).put("thumbnail",url).put("directImage",true).put("formats",JSONArray())).put("status","ready").put("error","");it.getJSONObject("options").put("output","image")};return
   }
+  init(Store.context)
   val req=request(url).apply {addOption("--dump-single-json");addOption("--skip-download")}
   val info=JSONObject(NativeEngine.getInstance().execute(req,id,null).out)
   require(!info.optBoolean("is_live")){"Live streams are not supported in this release"}
@@ -58,8 +58,10 @@ object Engine {
    val f=formats.getJSONObject(i);if(f.optBoolean("has_drm") || runCatching{Safety.formatId(f.optString("format_id"))}.isFailure)continue
    val item=JSONObject();for(k in listOf("format_id","url","ext","height","width","fps","acodec","vcodec","language","format_note","filesize","filesize_approx","abr","tbr","protocol","http_headers")){if(f.has(k)&&!f.isNull(k))item.put(k,f.get(k))};compact.put(item)
   }
-  val clean=JSONObject().put("formats",compact).put("duration",info.optDouble("duration",0.0)).put("thumbnail",info.optString("thumbnail")).put("thumbnails",info.optJSONArray("thumbnails")?:JSONArray()).put("subtitles",info.optJSONObject("subtitles")?:JSONObject()).put("http_headers",info.optJSONObject("http_headers")?:JSONObject())
-  Store.update(id){it.put("title",info.optString("title","Media").take(250)).put("info",clean).put("status","ready").put("error","")}
+  val clean=JSONObject().put("fetchedAt",System.currentTimeMillis()).put("formats",compact).put("duration",info.optDouble("duration",0.0)).put("thumbnail",info.optString("thumbnail")).put("thumbnails",info.optJSONArray("thumbnails")?:JSONArray()).put("subtitles",info.optJSONObject("subtitles")?:JSONObject()).put("http_headers",info.optJSONObject("http_headers")?:JSONObject())
+  val last=row.optDouble("pasteLast",0.0)
+  if(last>0)require(clean.optDouble("duration")>0){"Source duration is needed for a last-seconds clip"}
+  Store.update(id){if(last>0){val duration=clean.getDouble("duration");it.getJSONObject("options").put("start",(duration-last).coerceAtLeast(0.0)).put("end",duration);it.remove("pasteLast")};it.put("title",info.optString("title","Media").take(250)).put("info",clean).put("status","ready").put("error","")}
  }
  fun playlist(url:String):List<String> {
   init(Store.context)
@@ -85,7 +87,7 @@ object Engine {
   } finally {connection.disconnect()}
  }
  fun download(id:String) {
-  init(Store.context);stopped(id)
+  stopped(id)
   val row=Store.get(id);val options=row.getJSONObject("options");val info=row.optJSONObject("info")?:error("Fetch the link first")
   val directory=File(Store.folder(id),"g${row.optInt("generation")}").apply{mkdirs()}
   require(directory.usableSpace>150*1024*1024){"Not enough free storage"}
@@ -95,8 +97,9 @@ object Engine {
    require(image.isNotBlank()){ "No image is available" }
    imageDownload(id,image,directory,options.getString("imageOutput"))
   } else {
+   init(Store.context)
    val request=request(row.getString("url"))
-   request.addOption("--newline");request.addOption("--continue");request.addOption("--restrict-filenames");request.addOption("--no-mtime")
+   request.addOption("--concurrent-fragments",3);request.addOption("--newline");request.addOption("--continue");request.addOption("--restrict-filenames");request.addOption("--no-mtime")
    request.addOption("-o",File(directory,"media.%(ext)s").path)
    request.addOption("--max-filesize","10G")
    val v=Safety.formatId(options.getString("videoFormat"));val a=Safety.formatId(options.getString("audioTrack"))
@@ -119,12 +122,14 @@ object Engine {
   }
   stopped(id)
   // Keep downloaded source intact: retries must not trim or transcode an already processed clip.
-  val ready=File(directory,"ready").apply{mkdirs()}
+  val processing=output!="image" && (options.getDouble("start")>0 || options.getDouble("end")>0 || (output=="video" && row.optBoolean("editorCompatible")))
+  val ready=if(processing) File(directory,"ready").apply{mkdirs()} else directory
+  if(processing){
   for(old in ready.listFiles().orEmpty()){require(old.canonicalFile.parentFile==ready.canonicalFile && !java.nio.file.Files.isSymbolicLink(old.toPath()));check(old.isFile && old.delete())}
   val originals=directory.listFiles().orEmpty().filter{Safety.safeExport(it,directory)}
   require(directory.usableSpace>originals.sumOf{it.length()}+128L*1024*1024){"Not enough space to prepare the download"}
   for(source in originals){stopped(id);source.copyTo(File(ready,source.name))}
-  if(output!="image"){
+  
    val start=options.getDouble("start");val end=options.getDouble("end")
    if(start>0 || end>0){stopped(id);Store.progress(id,100f,"Preparing selected clip…");NativeEngine.trim(ready,start,end,options.optBoolean("accurate"),id)}
    if(output=="video" && row.optBoolean("editorCompatible")){stopped(id);Store.progress(id,100f,"Preparing PC-compatible MP4…");NativeEngine.editorVideo(ready,id)}
@@ -156,11 +161,12 @@ object Engine {
   return androidx.core.content.FileProvider.getUriForFile(context,"${context.packageName}.files",file)
  }
  fun preview(id:String):JSONObject {
-  init(Store.context);val row=Store.get(id);val info=row.optJSONObject("info")?:error("Fetch first")
+  val row=Store.get(id);val info=row.optJSONObject("info")?:error("Fetch first")
   val options=row.getJSONObject("options")
   if(info.optBoolean("directImage") || options.optString("output")=="image")return JSONObject().put("image",Safety.publicUrl(options.optString("imageUrl").ifBlank{info.optString("thumbnail")}))
-  // Refresh signed stream URLs each time the viewer opens.
-  val response=JSONObject(NativeEngine.getInstance().execute(request(row.getString("url")).apply{addOption("--dump-single-json");addOption("--skip-download")},"preview-$id",null).out)
+  // Fresh inspection results already contain the preview streams.
+  val age=System.currentTimeMillis()-info.optLong("fetchedAt")
+  val response=if(age in 0L..60000L) info else {init(Store.context);JSONObject(NativeEngine.getInstance().execute(request(row.getString("url")).apply{addOption("--dump-single-json");addOption("--skip-download")},"preview-$id",null).out)}
   val fs=formatsOf(response)
   val usable=(0 until fs.length()).map{fs.getJSONObject(it)}.filter{it.optString("url").startsWith("https://") && !it.optBoolean("has_drm")}
   val videos=usable.filter{it.optString("vcodec","none")!="none"};val audios=usable.filter{it.optString("vcodec","none")=="none" && it.optString("acodec","none")!="none"}

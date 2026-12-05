@@ -8,9 +8,12 @@ Android 13+ downloader with video/audio/image downloads, native preview, quality
 
 ## Install
 
-Download the signed universal APK from [Releases](https://github.com/ranjanvish/Beast-Downloader-by-RV-Android/releases). This release includes **ARM64, ARM32, x86 and x86-64**. The APK is the installer; no companion PC or root is required. Allow installation for your file manager if Android prompts. Keep around 3 GB free plus media/conversion storage.
+Download the signed APK for Android 13+ from [Latest release](https://github.com/ranjanvish/Beast-Downloader-by-RV-Android/releases/latest). Keep around 3 GB free plus storage for media and conversion.
 
-The requested next-release plan is ARM64 + ARM32. This release retains all four architectures.
+| Version | Supported processors | Release notes and APK |
+| --- | --- | --- |
+| v3.0.2 | ARM64 and ARM32 | [Bulk timecoded clips, subscriptions and download improvements](https://github.com/ranjanvish/Beast-Downloader-by-RV-Android/releases/tag/v3.0.2) |
+| v1.0.3 | ARM64, ARM32, x86 and x86-64 | [Four-architecture release](https://github.com/ranjanvish/Beast-Downloader-by-RV-Android/releases/tag/v1.0.3) |
 
 ## Original or PC-compatible output
 
@@ -20,9 +23,9 @@ Clips currently download the full source first and then cut locally. A short sav
 
 ## Privacy and limits
 
-No accounts, ads or analytics. Public HTTPS links only. Android may limit long background downloads. Login/cookies, live/DRM streams, scheduler and subscriptions are not included. Source-host availability and device codecs vary.
+No accounts, ads or analytics. Public HTTPS links only. Android may limit long background downloads. Login/cookies, live/DRM streams, and scheduled subscription checks are not included. Source-host availability and device codecs vary.
 
-Minimum API 33; target API 36. Runtime validation used an Android 15 x86-64 emulator; this is not certification for every phone/version. Preview, original download, conversion and clip checks passed on that emulator. Security checks are scoped; no app can be promised immune to unknown vulnerabilities.
+Minimum API 33; target API 36. Runtime validation used an Android 15 x86-64 emulator; this is not certification for every phone/version. Earlier four-architecture builds passed preview, download, conversion and clip checks there. For v3.0.2, installation and two-range queue creation were verified; physical ARM phone download tests remain pending. Security checks are scoped; no app can be promised immune to unknown vulnerabilities.
 
 ## Ownership and licenses
 
