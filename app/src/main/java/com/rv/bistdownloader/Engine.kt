@@ -15,7 +15,19 @@ import java.util.concurrent.ConcurrentHashMap
 
 object Engine {
  private var ready=false
+
  val stopped=ConcurrentHashMap.newKeySet<String>()
+ private val working=ConcurrentHashMap.newKeySet<String>()
+ fun isWorking(id:String)=working.contains(id)
+ fun inspect(id:String){
+  check(working.add(id)){"Wait for the current operation to stop"}
+  stopped.remove(id)
+  try{inspectSource(id)}finally{working.remove(id)}
+ }
+ fun download(id:String){
+  check(working.add(id)){"Wait for the current operation to stop"}
+  try{downloadSource(id)}finally{working.remove(id)}
+ }
  @Synchronized fun init(c:Context) { if(!ready){installPinnedEngine(c);NativeEngine.getInstance().init(c); ready=true} }
  private fun installPinnedEngine(c:Context) {
   val expected="e8665ed64d6b9172773e812f891fb707a0cb1ee8d9ef4fc1acb00cabee4c5256"
@@ -32,6 +44,23 @@ object Engine {
   addOption("--downloader","native");addOption("--hls-prefer-native");addOption("--progress-delta",1);addOption("--postprocessor-args","ffmpeg_i:-protocol_whitelist file,pipe -format_whitelist mov,matroska,webm,mpegts,mpegvideo,mp3,aac,ogg,wav,flac,mjpeg,jpeg_pipe,png_pipe,webp_pipe,srt,webvtt,ass");addOption("--external-downloader-args","ffmpeg_i:-protocol_whitelist file,pipe");addOption("--no-plugin-dirs");addOption("--no-remote-components");addOption("--no-exec");addOption("--ignore-config"); addOption("--no-playlist");addOption("--no-warnings")
   addOption("--socket-timeout",20);addOption("--retries",3);addOption("--fragment-retries",3)
  }
+
+ fun scanImages(raw:String):JSONArray {
+  val url=Safety.publicUrl(raw)
+  val connection=connect(url)
+  val html=connection.use {
+   require(it.contentType.orEmpty().substringBefore(';') in listOf("text/html","application/xhtml+xml")){"This link is not an HTML page"}
+   val bytes=it.inputStream.readNBytes(1024*1024+1)
+   require(bytes.size<=1024*1024){"Page is too large to scan"}
+   bytes.toString(Charsets.UTF_8)
+  }
+  val images=linkedSetOf<String>()
+  android.text.Html.fromHtml(html,android.text.Html.FROM_HTML_MODE_LEGACY,android.text.Html.ImageGetter { src->
+   if(images.size<100)runCatching{Safety.url(java.net.URI(url).resolve(src).toString())}.getOrNull()?.let{images.add(it)}
+   null
+  },null)
+  return JSONArray(images.toList())
+ }
  fun imageLink(url:String)=Regex("(?i)\\.(jpg|jpeg|png|webp|gif|avif)(?:\\?|$)").containsMatchIn(url)
  private fun formatsOf(info:JSONObject):JSONArray {
   val formats=info.optJSONArray("formats")
@@ -43,7 +72,7 @@ object Engine {
   if(!f.has("acodec"))f.put("acodec","unknown")
   return JSONArray().put(f)
  }
- fun inspect(id:String) {
+ private fun inspectSource(id:String) {
   val row=Store.get(id);val url=Safety.publicUrl(row.getString("url"))
   if(imageLink(url)) {
    Store.update(id){it.put("title",Uri.parse(url).lastPathSegment?:"Image").put("info",JSONObject().put("duration",0).put("thumbnail",url).put("directImage",true).put("formats",JSONArray())).put("status","ready").put("error","");it.getJSONObject("options").put("output","image")};return
@@ -51,6 +80,7 @@ object Engine {
   init(Store.context)
   val req=request(url).apply {addOption("--dump-single-json");addOption("--skip-download")}
   val info=JSONObject(NativeEngine.getInstance().execute(req,id,null).out)
+  stopped(id)
   require(!info.optBoolean("is_live")){"Live streams are not supported in this release"}
   val formats=formatsOf(info)
   val compact=JSONArray()
@@ -63,10 +93,10 @@ object Engine {
   if(last>0)require(clean.optDouble("duration")>0){"Source duration is needed for a last-seconds clip"}
   Store.update(id){if(last>0){val duration=clean.getDouble("duration");it.getJSONObject("options").put("start",(duration-last).coerceAtLeast(0.0)).put("end",duration);it.remove("pasteLast")};it.put("title",info.optString("title","Media").take(250)).put("info",clean).put("status","ready").put("error","")}
  }
- fun playlist(url:String):List<String> {
+ fun playlist(url:String,id:String?=null):List<String> {
   init(Store.context)
   val req=EngineRequest(Safety.publicUrl(url)).apply {addOption("--downloader","native");addOption("--hls-prefer-native");addOption("--progress-delta",1);addOption("--postprocessor-args","ffmpeg_i:-protocol_whitelist file,pipe -format_whitelist mov,matroska,webm,mpegts,mpegvideo,mp3,aac,ogg,wav,flac,mjpeg,jpeg_pipe,png_pipe,webp_pipe,srt,webvtt,ass");addOption("--external-downloader-args","ffmpeg_i:-protocol_whitelist file,pipe");addOption("--no-plugin-dirs");addOption("--no-remote-components");addOption("--no-exec");addOption("--ignore-config");addOption("--flat-playlist");addOption("--dump-single-json");addOption("--skip-download");addOption("--playlist-end",100);addOption("--socket-timeout",20)}
-  val entries=JSONObject(NativeEngine.getInstance().execute(req).out).optJSONArray("entries")?:error("No playlist entries found")
+  val entries=JSONObject(NativeEngine.getInstance().execute(req,id).out).optJSONArray("entries")?:error("No playlist entries found")
   return (0 until minOf(entries.length(),100)).mapNotNull {i->val f=entries.optJSONObject(i)?:return@mapNotNull null;val link=f.optString("webpage_url").ifBlank{f.optString("url")};runCatching{Safety.url(link)}.getOrNull()}
  }
  fun cancel(id:String) {stopped.add(id);runCatching{NativeEngine.getInstance().destroyProcessById(id)}}
@@ -86,7 +116,7 @@ object Engine {
    val out=File(target,"converted.$format");out.outputStream().use{stream->require(bitmap.compress(when(format){"jpg"->Bitmap.CompressFormat.JPEG;"png"->Bitmap.CompressFormat.PNG;else->Bitmap.CompressFormat.WEBP},95,stream))};bitmap.recycle();file.delete();return out
   } finally {connection.disconnect()}
  }
- fun download(id:String) {
+ private fun downloadSource(id:String) {
   stopped(id)
   val row=Store.get(id);val options=row.getJSONObject("options");val info=row.optJSONObject("info")?:error("Fetch the link first")
   val directory=File(Store.folder(id),"g${row.optInt("generation")}").apply{mkdirs()}
@@ -102,9 +132,15 @@ object Engine {
    request.addOption("--concurrent-fragments",3);request.addOption("--newline");request.addOption("--continue");request.addOption("--restrict-filenames");request.addOption("--no-mtime")
    request.addOption("-o",File(directory,"media.%(ext)s").path)
    request.addOption("--max-filesize","10G")
+   val rate=Store.settings.optInt("speedLimit")
+   if(rate>0)request.addOption("--limit-rate",rate.toString()+"K")
+   if(options.optBoolean("autoSubtitles"))request.addOption("--write-auto-subs")
+   if(options.optBoolean("embedSubs") && output=="video")request.addOption("--embed-subs")
+   if(options.optBoolean("embedMetadata"))request.addOption("--embed-metadata")
    val v=Safety.formatId(options.getString("videoFormat"));val a=Safety.formatId(options.getString("audioTrack"))
    val formats=info.getJSONArray("formats");val selected=(0 until formats.length()).map{formats.getJSONObject(it)}.find{it.optString("format_id")==v}
    if(output=="audio") {
+    request.addOption("-x")
     request.addOption("-f",a.ifBlank{"bestaudio/best"})
     if(options.getString("audioOutput")!="original") {request.addOption("-x");request.addOption("--audio-format",options.getString("audioOutput"));request.addOption("--audio-quality",if(options.getInt("bitrate")==0)"0" else "${options.getInt("bitrate")}K")}
    } else {
@@ -138,14 +174,14 @@ object Engine {
   val files=ready.listFiles().orEmpty().filter{Safety.safeExport(it,ready)}
   require(files.isNotEmpty()){"No supported media file was produced"}
   val exports=JSONArray()
-  for(file in files){stopped(id);exports.put(JSONObject().put("uri",publish(file,row.optString("title"),id).toString()).put("name",file.name).put("path",file.path).put("bytes",file.length()))}
+  for(file in files){stopped(id);exports.put(JSONObject().put("uri",publish(file,options.optString("filename").ifBlank{row.optString("title")},id).toString()).put("name",file.name).put("path",file.path).put("bytes",file.length()))}
   Store.update(id){it.put("status","completed").put("progress",100).put("files",exports).put("detail","Saved").put("error","")}
  }
  private fun publish(file:File,title:String,id:String):Uri {
   require(Safety.safeExport(file,file.parentFile!!)){"Unsupported output file"}
   val context=Store.context;val name="${Safety.name(title)}-${id.take(6)}-${file.name}"
   val mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())?:"application/octet-stream"
-  val folder=Store.settings.optString("folder")
+  val folder=Store.get(id).getJSONObject("options").optString("folder").ifBlank{Store.settings.optString("folder")}
   if(folder.isNotBlank()) {
    val tree=DocumentFile.fromTreeUri(context,Uri.parse(folder))?:error("Choose your download folder again")
    val target=tree.createFile(mime,name)?:error("Cannot create file in selected folder")

@@ -30,7 +30,7 @@ object Store {
  @Synchronized fun add(url:String,start:Double=0.0,end:Double=0.0,last:Double=0.0,persist:Boolean=true):String {
   require(rows.size<2000){"Queue limit reached. Remove completed items first."}
   rows.values.find {it.optString("url")==url && it.optDouble("pasteLast",0.0)==last && it.getJSONObject("options").optDouble("start")==start && it.getJSONObject("options").optDouble("end")==end && it.optString("status")!="completed"}?.let{return it.getString("id")}
-  val id=UUID.randomUUID().toString();rows[id]=JSONObject().put("id",id).put("pasteLast",last).put("url",Safety.url(url)).put("title",java.net.URI(url).host).put("status","pending").put("progress",0).put("selected",true).put("options",JSONObject().put("output","video").put("videoFormat","").put("audioTrack","").put("audioOutput","mp3").put("bitrate",192).put("container","auto").put("imageOutput","original").put("imageUrl","").put("start",start).put("end",end).put("thumbnail",false).put("subtitles",false).put("subtitleLanguage","en").put("accurate",true));if(persist)save();return id
+  val id=UUID.randomUUID().toString();rows[id]=JSONObject().put("id",id).put("pasteLast",last).put("url",Safety.url(url)).put("title",java.net.URI(url).host).put("status","pending").put("progress",0).put("selected",true).put("options",JSONObject().put("output","video").put("videoFormat","").put("audioTrack","").put("audioOutput","original").put("bitrate",0).put("container","auto").put("imageOutput","original").put("imageUrl","").put("start",start).put("end",end).put("thumbnail",false).put("subtitles",false).put("subtitleLanguage","en").put("accurate",true));if(persist)save();return id
  }
  @Synchronized fun addBatch(entries:JSONArray):JSONArray{
   require(entries.length() in 1..100 && rows.size+entries.length()<=2000){"Paste up to 100 links or clips within the queue limit"}
@@ -66,24 +66,100 @@ object Store {
  @Synchronized fun relink(id:String,raw:String){
   val url=Safety.url(raw)
   val row=rows[id]?:error("Item no longer exists")
+  require(!Engine.isWorking(id)){"Wait for the current operation to stop"}
   require(row.optString("status") !in listOf("downloading","fetching","queued")){"Pause before changing the link"}
   row.put("url",url).put("title",java.net.URI(url).host).put("status","pending").put("progress",0).put("detail","").put("error","").put("generation",row.optInt("generation")+1)
   row.remove("info");row.remove("files");row.remove("pasteLast")
   row.getJSONObject("options").put("videoFormat","").put("audioTrack","").put("imageUrl","").put("output","video").put("start",0).put("end",0)
   save()
  }
- @Synchronized fun remove(id:String) {require(rows[id]?.optString("status") !in listOf("downloading","fetching","queued")){"Pause before removing"};rows.remove(id);save()}
+ @Synchronized fun remove(id:String) {require(!Engine.isWorking(id) && rows[id]?.optString("status") !in listOf("downloading","fetching","queued")){"Pause before removing"};rows.remove(id);save()}
  fun folder(id:String):File { require(Regex("[0-9a-f-]{36}").matches(id));return File(context.filesDir,"exports/$id").apply{mkdirs()} }
  fun metadata(id:String):JSONObject = get(id).optJSONObject("info")?:error("Fetch this link first")
- @Synchronized fun patch(id:String,patch:JSONObject) {
-  val row=rows[id]?:error("Missing item");require(row.optString("status") !in listOf("downloading","queued","fetching")){"Pause before editing"}
+
+
+ @Synchronized fun addImages(urls:JSONArray):JSONArray {
+  require(urls.length() in 1..100 && rows.size+urls.length()<=2000)
+  val links=(0 until urls.length()).map{Safety.url(urls.getString(it))}.distinct()
+  val ids=JSONArray()
+  for(url in links){
+   val id=add(url,persist=false)
+   val row=rows.getValue(id)
+   if(row.optString("status") in listOf("fetching","queued","downloading") || Engine.isWorking(id))continue
+   row.put("title",android.net.Uri.parse(url).lastPathSegment?:"Image").put("info",JSONObject().put("duration",0).put("directImage",true).put("thumbnail",url).put("formats",JSONArray())).put("status","ready").put("error","")
+   row.getJSONObject("options").put("output","image")
+   ids.put(id)
+  }
+  save()
+  return ids
+ }
+ @Synchronized fun createClips(id:String,ranges:JSONArray):Int {
+  val source=get(id)
+  require(source.optJSONObject("info")!=null && source.getJSONObject("options").getString("output")!="image")
+  require(ranges.length() in 1..100 && rows.size+ranges.length()<=2000)
+  val copies=(0 until ranges.length()).map { index ->
+   val range=ranges.getJSONObject(index)
+   val start=range.getDouble("start")
+   val end=range.getDouble("end")
+   Safety.range(start,end,source.getJSONObject("info").optDouble("duration"))
+   require(end>0){"Each clip needs an end time"}
+   val copy=JSONObject(source.toString())
+   copy.put("id",UUID.randomUUID().toString()).put("status","ready").put("progress",0).put("generation",0).put("selected",true).put("error","").put("detail","")
+   copy.remove("files");copy.remove("pasteLast")
+   copy.getJSONObject("options").put("start",start).put("end",end)
+   copy
+  }
+  for(copy in copies)rows[copy.getString("id")]=copy
+  save()
+  return copies.size
+ }
+ @Synchronized fun clearFinished():Int {
+  val ids=rows.values.filter{it.optString("status") in listOf("completed","cancelled") && !Engine.isWorking(it.getString("id"))}.map{it.getString("id")}
+  ids.forEach{rows.remove(it)}
+  save()
+  return ids.size
+ }
+ @Synchronized fun bulkPatch(ids:JSONArray,patch:JSONObject,height:Int):Int {
+  require(ids.length() in 1..2000 && height in listOf(-1,0,480,720,1080,2160))
+  require(patch.keys().asSequence().all{it in setOf("output","container","audioOutput","imageOutput")})
+  val originals=linkedMapOf<String,JSONObject>()
+  try {
+   for(i in 0 until ids.length()) {
+    val id=ids.getString(i)
+    val row=get(id)
+    require(row.has("info")){"Fetch all selected items first"}
+    originals.putIfAbsent(id,row)
+    val change=JSONObject(patch.toString())
+    if(height>=0 && (change.optString("output").ifBlank{row.getJSONObject("options").getString("output")})=="video"){
+     val formats=row.getJSONObject("info").getJSONArray("formats")
+     val videos=(0 until formats.length()).map{formats.getJSONObject(it)}.filter{it.optString("vcodec","none")!="none"}
+     fun edge(f:JSONObject)=minOf(f.optInt("height",Int.MAX_VALUE),f.optInt("width",Int.MAX_VALUE))
+     val sorted=videos.sortedByDescending{edge(it)}
+     val selected=if(height==0)sorted.firstOrNull() else sorted.firstOrNull{edge(it)<=height}?:sorted.lastOrNull()
+     change.put("videoFormat",selected?.getString("format_id")?:"").put("audioTrack","")
+    }
+    patch(id,change,persist=false)
+   }
+  } catch(error:Exception) {
+   for((id,row) in originals)rows[id]=row
+   throw error
+  }
+  save()
+  return originals.size
+ }
+ @Synchronized fun patch(id:String,patch:JSONObject,persist:Boolean=true) {
+  val row=rows[id]?:error("Missing item");require(!Engine.isWorking(id) && row.optString("status") !in listOf("downloading","queued","fetching")){"Pause before editing"}
   val old=row.getJSONObject("options");val next=JSONObject(old.toString())
-  val allowed=setOf("output","videoFormat","audioTrack","audioOutput","bitrate","container","imageOutput","imageUrl","start","end","thumbnail","subtitles","subtitleLanguage","accurate")
+  val allowed=setOf("output","videoFormat","audioTrack","audioOutput","bitrate","container","imageOutput","imageUrl","start","end","thumbnail","subtitles","subtitleLanguage","accurate","autoSubtitles","embedSubs","embedMetadata","filename","folder")
   for(k in patch.keys()) {require(k in allowed);next.put(k,patch.get(k))}
   require(next.getString("output") in Safety.formats && next.getString("audioOutput") in Safety.audio && next.getString("container") in Safety.containers && next.getString("imageOutput") in Safety.images)
-  require(next.getInt("bitrate") in listOf(0,128,192,256,320))
+  require(next.getInt("bitrate") in listOf(0,64,80,96,112,128,160,192,224,256,320))
   require(Regex("[a-zA-Z0-9,-]{1,32}").matches(next.getString("subtitleLanguage")))
   Safety.range(next.getDouble("start"),next.getDouble("end"),row.optJSONObject("info")?.optDouble("duration",0.0)?:0.0)
+  val filename=next.optString("filename")
+  require(filename.length<=100 && (filename.isBlank() || Safety.name(filename)==filename)){"Use a filename without slashes or special characters"}
+  val folder=next.optString("folder")
+  require(folder.isBlank() || context.contentResolver.persistedUriPermissions.any{it.uri.toString()==folder && it.isWritePermission}){"Choose a writable folder"}
   val info=row.optJSONObject("info")
   if(info?.optBoolean("directImage")==true) require(next.getString("output")=="image"){"This link contains an image"}
   val imageUrl=next.optString("imageUrl")
@@ -92,6 +168,6 @@ object Store {
   for(key in listOf("videoFormat","audioTrack")){val value=Safety.formatId(next.optString(key));require(value.isEmpty() || (0 until formats.length()).any{formats.getJSONObject(it).optString("format_id")==value}){"Unavailable format"}}
   // Changed settings must not resume incompatible partial output from an older selection.
   if(old.toString()!=next.toString()) row.put("generation",row.optInt("generation")+1)
-  row.put("options",next);save()
+  row.put("options",next);if(persist)save()
  }
 }

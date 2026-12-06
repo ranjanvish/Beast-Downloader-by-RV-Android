@@ -12,6 +12,7 @@ Download the signed APK for Android 13+ from [Latest release](https://github.com
 
 | Version | Supported processors | Release notes and APK |
 | --- | --- | --- |
+| v3.1.0 | ARM64 and ARM32 | [New mobile interface and batch downloads](https://github.com/ranjanvish/Beast-Downloader-by-RV-Android/releases/tag/v3.1.0) |
 | v3.0.2 | ARM64 and ARM32 | [Bulk timecoded clips, subscriptions and download improvements](https://github.com/ranjanvish/Beast-Downloader-by-RV-Android/releases/tag/v3.0.2) |
 | v1.0.3 | ARM64, ARM32, x86 and x86-64 | [Four-architecture release](https://github.com/ranjanvish/Beast-Downloader-by-RV-Android/releases/tag/v1.0.3) |
 
@@ -23,7 +24,7 @@ Clips currently download the full source first and then cut locally. A short sav
 
 ## Privacy and limits
 
-No accounts, ads or analytics. Public HTTPS links only. Android may limit long background downloads. Login/cookies, live/DRM streams, and scheduled subscription checks are not included. Source-host availability and device codecs vary.
+No accounts, ads or analytics. Public HTTPS links only. Android may limit long background downloads. v3.1.0 supports imported cookies and optional scheduled subscription checks. Live and DRM streams are unsupported. Source-host availability and device codecs vary.
 
 Minimum API 33; target API 36. Runtime validation used an Android 15 x86-64 emulator; this is not certification for every phone/version. Earlier four-architecture builds passed preview, download, conversion and clip checks there. For v3.0.2, installation and two-range queue creation were verified; physical ARM phone download tests remain pending. Security checks are scoped; no app can be promised immune to unknown vulnerabilities.
 

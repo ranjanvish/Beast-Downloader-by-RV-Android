@@ -27,20 +27,50 @@ class MainActivity:ComponentActivity(){
  private lateinit var web:WebView
  private val jobs=Executors.newFixedThreadPool(3)
  private var shared=""
+ private var folderItem:String?=null
  private val folderPicker=registerForActivityResult(ActivityResultContracts.OpenDocumentTree()){uri->
-  if(uri!=null){contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION);Store.settings.put("folder",uri.toString());Store.save();send(JSONObject().put("event","refresh"))}
+  if(uri!=null){contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION);val id=folderItem
+   if(id==null){Store.settings.put("folder",uri.toString());Store.save()}else runCatching{Store.patch(id,JSONObject().put("folder",uri.toString()))}.onFailure{Toast.makeText(this,it.message,Toast.LENGTH_LONG).show()}
+   folderItem=null;send(JSONObject().put("event","refresh"))}
+ }
+
+
+ private val cookiePicker=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+  if(uri!=null)jobs.execute{
+   try{
+    val bytes=contentResolver.openInputStream(uri)?.use{it.readNBytes(524289)}?:error("Cannot read cookie file")
+    require(bytes.size<=524288){"Cookie file exceeds 512 KB"}
+    val text=bytes.toString(Charsets.UTF_8)
+    require(text.lineSequence().firstOrNull()?.contains("Netscape HTTP Cookie File")==true){"Choose a Netscape cookies.txt export"}
+    val destination=java.io.File(noBackupFilesDir,"cookies.txt")
+    synchronized(Engine){destination.writeText(text)}
+    send(JSONObject().put("event","refresh"))
+   }catch(error:Exception){runOnUiThread{Toast.makeText(this,error.message,Toast.LENGTH_LONG).show()}}
+  }
+ }
+ private val textPicker=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+  if(uri!=null)jobs.execute {
+   try {
+    val bytes=contentResolver.openInputStream(uri)?.use{it.readNBytes(16001)}?:error("Cannot read text file")
+    require(bytes.size<=16000){"Import a text file smaller than 16 KB"}
+    val text=bytes.toString(Charsets.UTF_8)
+    require(!text.contains('\u0000')){"Choose a UTF-8 text file"}
+    shared=text
+    send(JSONObject().put("event","share").put("text",text))
+   } catch(error:Exception){runOnUiThread{Toast.makeText(this,error.message,Toast.LENGTH_LONG).show()}}
+  }
  }
  private val notificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()){}
  override fun onCreate(state:Bundle?){super.onCreate(state)
   window.decorView.setOnApplyWindowInsetsListener{v,insets->v.setPadding(insets.systemWindowInsetLeft,insets.systemWindowInsetTop,insets.systemWindowInsetRight,insets.systemWindowInsetBottom);insets.consumeSystemWindowInsets()}
   web=WebView(this);setContentView(web)
-  WebView.setWebContentsDebuggingEnabled(false)
+  WebView.setWebContentsDebuggingEnabled((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)
   web.settings.apply{javaScriptEnabled=true;domStorageEnabled=true;allowFileAccess=false;allowContentAccess=false;javaScriptCanOpenWindowsAutomatically=false;setSupportMultipleWindows(false);mixedContentMode=WebSettings.MIXED_CONTENT_NEVER_ALLOW;mediaPlaybackRequiresUserGesture=true;cacheMode=WebSettings.LOAD_NO_CACHE}
   val assets=WebViewAssetLoader.Builder().addPathHandler("/assets/",WebViewAssetLoader.AssetsPathHandler(this)).build()
   web.webChromeClient=object:android.webkit.WebChromeClient(){
    override fun onJsConfirm(view:WebView,url:String,message:String,result:android.webkit.JsResult):Boolean {
     if(!url.startsWith("https://appassets.androidplatform.net/assets/")){result.cancel();return true}
-    android.app.AlertDialog.Builder(this@MainActivity).setTitle("Beast Downloader by RV").setMessage(message.take(500)).setPositiveButton("Remove"){_,_->result.confirm()}.setNegativeButton("Cancel"){_,_->result.cancel()}.setOnCancelListener{result.cancel()}.show()
+    android.app.AlertDialog.Builder(this@MainActivity).setTitle("Beast Downloader by RV").setMessage(message.take(500)).setPositiveButton("Continue"){_,_->result.confirm()}.setNegativeButton("Cancel"){_,_->result.cancel()}.setOnCancelListener{result.cancel()}.show()
     return true
    }
   }
@@ -66,9 +96,20 @@ class MainActivity:ComponentActivity(){
  private fun command(req:JSONObject):Any {
   val op=req.getString("action");val body=req.optJSONObject("body")?:JSONObject();val id=body.optString("id")
   return when(op){
-   "snapshot" -> Store.snapshot(body.optLong("revision",-1)).put("settings",JSONObject(Store.settings.toString())).put("shared",shared.also{shared=""}).put("version","3.0.2")
+   "snapshot" -> Store.snapshot(body.optLong("revision",-1)).put("settings",JSONObject(Store.settings.toString())).put("shared",shared.also{shared=""}).put("version","3.1.0").put("hasCookies",java.io.File(noBackupFilesDir,"cookies.txt").exists())
+
+
+   "scanImages" -> Engine.scanImages(body.getString("url"))
+   "addImages" -> Store.addImages(body.getJSONArray("urls"))
+   "importCookies" -> {runOnUiThread{cookiePicker.launch(arrayOf("text/plain"))};true}
+   "clearCookies" -> {synchronized(Engine){java.io.File(noBackupFilesDir,"cookies.txt").delete()};true}
+   "importText" -> {runOnUiThread{textPicker.launch(arrayOf("text/plain"))};true}
+   "copy" -> {val text=body.getString("text").take(8192);runOnUiThread{getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Beast link",text))};true}
+   "bulkPatch" -> Store.bulkPatch(body.getJSONArray("ids"),body.getJSONObject("patch"),body.getInt("height"))
+   "createClips" -> Store.createClips(id,body.getJSONArray("ranges"))
+   "clearFinished" -> Store.clearFinished()
    "add" -> Store.addBatch(body.getJSONArray("entries"))
-   "fetch" -> {require(Store.get(id).optString("status") !in listOf("fetching","downloading","queued"));Store.update(id){it.put("status","fetching").put("error","")};try{Engine.inspect(id)}catch(e:Exception){Store.update(id){it.put("status","failed").put("error",(e.message?:"Could not fetch").takeLast(500))};throw e};true}
+   "fetch" -> {require(Store.get(id).optString("status") !in listOf("fetching","downloading","queued"));Store.update(id){it.put("status","fetching").put("error","")};try{Engine.inspect(id)}catch(e:Exception){Store.update(id){if(it.optString("status")=="fetching")it.put("status","failed").put("error",(e.message?:"Could not fetch").takeLast(500))};throw e};true}
    "subscribe" -> {Store.subscription(body.getString("url"),false);true}
    "unsubscribe" -> {Store.subscription(body.getString("url"),true);true}
    "checkFeed" -> {val url=body.getString("url");require(Store.settings.optJSONObject("subscriptions")?.has(url)==true);Store.importFeed(url,Engine.playlist(url))}
@@ -80,9 +121,9 @@ class MainActivity:ComponentActivity(){
    "cancel" -> {Store.update(id){it.put("status","cancelled")};Engine.cancel(id);true}
    "relink" -> {Store.relink(id,body.getString("url"));true}
    "remove" -> {Store.remove(id);true}
-   "preview" -> {require(Store.get(id).optJSONObject("info")!=null){"Fetch first"};runOnUiThread{startActivity(Intent(this,PreviewActivity::class.java).putExtra("id",id))};true}
-   "folder" -> {runOnUiThread{folderPicker.launch(null)};true}
-   "settings" -> {Store.settings.put("editorCompatible",body.optBoolean("editorCompatible")).put("wifiOnly",body.optBoolean("wifiOnly")).put("concurrency",body.optInt("concurrency",2).coerceIn(1,3));Store.save();true}
+   "preview" -> {require(Store.get(id).optJSONObject("info")!=null){"Fetch first"};runOnUiThread{startActivity(Intent(this,PreviewActivity::class.java).putExtra("id",id).putExtra("theme",body.optString("theme")))};true}
+   "folder" -> {runOnUiThread{folderItem=body.optString("id").ifBlank{null};folderPicker.launch(null)};true}
+   "settings" -> {Store.settings.put("editorCompatible",body.optBoolean("editorCompatible")).put("wifiOnly",body.optBoolean("wifiOnly")).put("concurrency",body.optInt("concurrency",2).coerceIn(1,3)).put("autoDownload",body.optBoolean("autoDownload")).put("speedLimit",body.optInt("speedLimit").coerceIn(0,51200)).put("checkSubscriptions",body.optBoolean("checkSubscriptions"));Store.save();FeedCheckService.schedule(this);true}
    "clipboard" -> {val result=java.util.concurrent.CompletableFuture<String>();runOnUiThread{val cm=getSystemService(ClipboardManager::class.java);result.complete(cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty().take(16000))};result.get(5,java.util.concurrent.TimeUnit.SECONDS)}
    "open" -> {
     val files=Store.get(id).getJSONArray("files")

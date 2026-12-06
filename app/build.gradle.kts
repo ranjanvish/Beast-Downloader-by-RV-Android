@@ -1,16 +1,18 @@
 import java.util.Properties
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
+val testAbi = providers.gradleProperty("testAbi").orNull
+check(testAbi == null || (testAbi == "x86_64" && gradle.startParameter.taskNames.all { it.contains("Debug") }))
 android {
  namespace = "com.rv.bistdownloader"
- androidResources { ignoreAssetsPattern = "x86.zip:x86_64.zip:__pycache__:!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~" }
+ androidResources { ignoreAssetsPattern = (if(testAbi == null) "x86.zip:x86_64.zip:" else "arm64-v8a.zip:armeabi-v7a.zip:x86.zip:") + "__pycache__:!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~" }
  compileSdk = 36
  defaultConfig {
   applicationId = "com.rv.bistdownloader"
   minSdk = 33
   targetSdk = 36
-  versionCode = 7
-  versionName = "3.0.2"
-  ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+  versionCode = 8
+  versionName = "3.1.0"
+  ndk { abiFilters += if(testAbi == null) listOf("arm64-v8a", "armeabi-v7a") else listOf(testAbi) }
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
  }
  signingConfigs { create("localRelease") {
@@ -21,6 +23,7 @@ android {
   keyPassword = props.getProperty("storePassword")
  } }
  buildTypes {
+  debug { applicationIdSuffix = ".test"; signingConfig = signingConfigs.getByName("localRelease") }
   release { isMinifyEnabled = false; isDebuggable = false; signingConfig = signingConfigs.getByName("localRelease") }
  }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

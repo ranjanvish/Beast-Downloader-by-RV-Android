@@ -38,7 +38,7 @@ object NativeEngine {
   if(initialized)return
   context=c.applicationContext
   val index=JSONObject(c.assets.open("runtime/index.json").bufferedReader().use{it.readText()})
-  val abi=when(File(c.applicationInfo.nativeLibraryDir).name){ "arm64" -> "arm64-v8a"; "arm" -> "armeabi-v7a"; else -> error("This installation requires an ARM processor") }
+  val abi=when(File(c.applicationInfo.nativeLibraryDir).name){ "arm64" -> "arm64-v8a"; "arm" -> "armeabi-v7a"; "x86_64" -> "x86_64"; else -> error("This installation requires an ARM processor") }
   val hash=index.getString(abi);require(Regex("[a-f0-9]{64}").matches(hash))
   runtime=File(c.noBackupFilesDir,"runtime/${hash.take(20)}")
   if(!File(runtime,".complete").exists()){
@@ -87,11 +87,18 @@ object NativeEngine {
  }
  fun destroyProcessById(id:String):Boolean {val r=active[id]?:return false;stop(r);return true}
  fun execute(request:EngineRequest,id:String?=null,callback:((Float,Long,String)->Unit)?=null):EngineResponse{
+  if(id!=null)check(!Engine.stopped.contains(id)){"Operation stopped"}
   init(Store.context)
   val key=id?:UUID.randomUUID().toString();val native=File(context.applicationInfo.nativeLibraryDir)
   val pid=File(context.cacheDir,"worker-${UUID.randomUUID()}.pid")
   val engine=File(context.noBackupFilesDir,"youtubedl-android/yt-dlp/yt-dlp")
-  val command=listOf(File(native,"libpython.so").path,worker.path,pid.path)+if(request.mediaArgs!=null)listOf("--media")+request.arguments() else listOf(engine.path,"--ffmpeg-location",File(native,"libffmpeg.so").path,"--js-runtimes","quickjs:${File(native,"libqjs.so").path}")+request.arguments()
+  val cookieCopy=File(context.cacheDir,"worker-cookies-"+UUID.randomUUID()+".txt")
+  synchronized(Engine){
+   val source=File(context.noBackupFilesDir,"cookies.txt")
+   if(request.mediaArgs==null && source.isFile)source.copyTo(cookieCopy)
+  }
+  val cookieArgs=if(cookieCopy.isFile)listOf("--cookies",cookieCopy.path)else emptyList()
+  val command=listOf(File(native,"libpython.so").path,worker.path,pid.path)+if(request.mediaArgs!=null)listOf("--media")+request.arguments() else listOf(engine.path,"--ffmpeg-location",File(native,"libffmpeg.so").path,"--js-runtimes","quickjs:${File(native,"libqjs.so").path}")+cookieArgs+request.arguments()
   val builder=ProcessBuilder(command).directory(context.cacheDir)
   builder.environment().apply{
    keys.filter{it.lowercase().endsWith("_proxy") || it.startsWith("PYTHON")}.toList().forEach{remove(it)}
@@ -99,8 +106,8 @@ object NativeEngine {
    put("PYTHONPATH",File(context.noBackupFilesDir,"ejs.whl").path);put("HOME",context.noBackupFilesDir.path);put("TMPDIR",context.cacheDir.path);put("PATH",native.path+":/system/bin")
    put("SSL_CERT_FILE",File(runtime,"usr/etc/tls/cert.pem").path);put("OPENSSL_CONF",File(runtime,"usr/etc/tls/openssl.cnf").path);put("OPENSSL_MODULES",File(runtime,"usr/lib/ossl-modules").path)
   }
-  val process=builder.start();val running=Running(process,pid)
-  if(active.putIfAbsent(key,running)!=null){stop(running);error("This item already has an active operation")}
+  val process=try{builder.start()}catch(error:Exception){cookieCopy.delete();throw error};val running=Running(process,pid)
+  if(active.putIfAbsent(key,running)!=null){stop(running);cookieCopy.delete();error("This item already has an active operation")}
   val failure=AtomicReference<Throwable?>(null);val stdout=StringBuilder();val stderr=StringBuilder()
   fun reader(stream:java.io.InputStream,result:StringBuilder,limit:Int,progress:Boolean)=Thread{
    try{stream.bufferedReader().use{input->val buffer=CharArray(4096);var last=0L;while(true){val n=input.read(buffer);if(n<0)break;require(result.length+n<=limit){"Media engine output exceeds safe limits"};result.append(buffer,0,n);if(progress&&callback!=null&&System.currentTimeMillis()-last>250){last=System.currentTimeMillis();val line=String(buffer,0,n).takeLast(500);val pct=Regex("\\[download\\]\\s+(\\d+(?:\\.\\d+)?)%").find(line)?.groupValues?.get(1)?.toFloatOrNull();if(pct!=null)callback(pct,0,line)}}}}
@@ -119,7 +126,7 @@ object NativeEngine {
    out.join(3000);err.join(3000);failure.get()?.let{throw IllegalStateException(it.message,it)}
    check(process.exitValue()==0){stderr.toString().takeLast(1200).ifBlank{"Media operation stopped"}}
    return EngineResponse(stdout.toString())
-  }finally{stop(running);active.remove(key,running);pid.delete();process.inputStream.close();process.errorStream.close();process.outputStream.close()}
+  }finally{stop(running);active.remove(key,running);cookieCopy.delete();pid.delete();process.inputStream.close();process.errorStream.close();process.outputStream.close()}
  }
  fun editorVideo(directory:File,id:String){
   val supported=setOf("mp4","mkv","webm","mov","ogg")
