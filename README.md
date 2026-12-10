@@ -12,9 +12,14 @@ Download the signed APK for Android 13+ from [Latest release](https://github.com
 
 | Version | Supported processors | Release notes and APK |
 | --- | --- | --- |
+| **v3.3.0 (Latest)** | ARM64 and ARM32 | [In-app updates, version history and improved download interface](https://github.com/ranjanvish/Beast-Downloader-by-RV-Android/releases/tag/v3.3.0) |
 | v3.1.0 | ARM64 and ARM32 | [New mobile interface and batch downloads](https://github.com/ranjanvish/Beast-Downloader-by-RV-Android/releases/tag/v3.1.0) |
 | v3.0.2 | ARM64 and ARM32 | [Bulk timecoded clips, subscriptions and download improvements](https://github.com/ranjanvish/Beast-Downloader-by-RV-Android/releases/tag/v3.0.2) |
 | v1.0.3 | ARM64, ARM32, x86 and x86-64 | [Four-architecture release](https://github.com/ranjanvish/Beast-Downloader-by-RV-Android/releases/tag/v1.0.3) |
+
+## App updates
+
+In v3.3.0, open **Settings > App updates & version history** to check GitHub releases, read changes and download a selected APK. Android asks for installation permission and confirmation. Older releases remain downloadable; Android generally blocks installing an older version over a newer one. The new updater flow has not yet been tested end-to-end on a physical phone.
 
 ## Original or PC-compatible output
 
