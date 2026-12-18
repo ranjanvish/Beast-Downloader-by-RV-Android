@@ -48,5 +48,5 @@ object Safety {
  val audio=setOf("original","mp3","m4a","opus","wav","flac","ogg")
  val containers=setOf("auto","mp4","mkv","webm")
  val images=setOf("original","jpg","png","webp")
- val mediaExtensions=setOf("mp4","mkv","webm","mov","m4a","mp3","opus","wav","flac","ogg","aac","jpg","jpeg","png","webp","gif","avif","vtt","srt","ass","lrc")
+ val mediaExtensions=setOf("mp4","mkv","webm","mov","m4a","mp3","opus","wav","flac","ogg","aac","jpg","jpeg","png","webp","gif","avif","vtt","srt","ass","lrc","txt")
 }

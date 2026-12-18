@@ -20,7 +20,12 @@ object Store {
  @Synchronized fun save() { val root=JSONObject().put("settings",settings).put("items",JSONArray(rows.values.toList()));val stream=disk.startWrite();try {stream.write(root.toString().toByteArray());disk.finishWrite(stream)}catch(e:Exception){disk.failWrite(stream);throw e};revision++ }
  @Synchronized fun snapshot(since:Long):JSONObject {
   val result=JSONObject().put("revision",revision)
-  if(since!=revision)result.put("items",JSONArray(all()))
+  if(since!=revision)result.put("items",JSONArray(all().onEach{row->
+   val info=row.optJSONObject("info")?:return@onEach
+   info.remove("http_headers");info.remove("automatic_captions");info.remove("subtitles")
+   val fs=info.optJSONArray("formats")?:return@onEach
+   for(i in 0 until fs.length()){fs.getJSONObject(i).remove("url");fs.getJSONObject(i).remove("http_headers")}
+  }))
   return result
  }
  @Synchronized fun all():List<JSONObject> = rows.values.map {JSONObject(it.toString())}
@@ -69,7 +74,7 @@ object Store {
   require(!Engine.isWorking(id)){"Wait for the current operation to stop"}
   require(row.optString("status") !in listOf("downloading","fetching","queued")){"Pause before changing the link"}
   row.put("url",url).put("title",java.net.URI(url).host).put("status","pending").put("progress",0).put("detail","").put("error","").put("generation",row.optInt("generation")+1)
-  row.remove("info");row.remove("files");row.remove("pasteLast")
+  row.getJSONObject("options").put("targetMode","");row.remove("info");row.remove("files");row.remove("pasteLast")
   row.getJSONObject("options").put("videoFormat","").put("audioTrack","").put("imageUrl","").put("output","video").put("start",0).put("end",0)
   save()
  }
@@ -105,7 +110,7 @@ object Store {
    require(end>0){"Each clip needs an end time"}
    val copy=JSONObject(source.toString())
    copy.put("id",UUID.randomUUID().toString()).put("status","ready").put("progress",0).put("generation",0).put("selected",true).put("error","").put("detail","")
-   copy.remove("files");copy.remove("pasteLast")
+   copy.remove("fullCount");copy.remove("clipCount");copy.remove("completedAt");copy.remove("files");copy.remove("pasteLast")
    copy.getJSONObject("options").put("start",start).put("end",end)
    copy
   }
@@ -121,7 +126,7 @@ object Store {
  }
  @Synchronized fun bulkPatch(ids:JSONArray,patch:JSONObject,height:Int):Int {
   require(ids.length() in 1..2000 && height in listOf(-1,0,480,720,1080,2160))
-  require(patch.keys().asSequence().all{it in setOf("output","container","audioOutput","imageOutput")})
+  require(patch.keys().asSequence().all{it in setOf("output","container","audioOutput","imageOutput","bitrate","folder","imageEdge","thumbnail","thumbFormat","accurate","subtitleLanguage","subtitles","audioLanguage")})
   val originals=linkedMapOf<String,JSONObject>()
   try {
    for(i in 0 until ids.length()) {
@@ -130,6 +135,16 @@ object Store {
     require(row.has("info")){"Fetch all selected items first"}
     originals.putIfAbsent(id,row)
     val change=JSONObject(patch.toString())
+    
+    val info=row.getJSONObject("info")
+    if(info.optBoolean("directImage"))change.put("output","image")
+    val edgeLimit=change.optInt("imageEdge",-1);change.remove("imageEdge")
+    if(edgeLimit>=0){
+     val thumbs=info.optJSONArray("thumbnails")?:JSONArray()
+     val sorted=(0 until thumbs.length()).map{thumbs.getJSONObject(it)}.filter{it.optString("url").startsWith("https://") && it.optInt("width")>0}.sortedByDescending{it.optInt("width")}
+     val chosen=if(edgeLimit==0)sorted.firstOrNull() else sorted.firstOrNull{it.optInt("width")<=edgeLimit}?:sorted.lastOrNull()
+     if(chosen!=null)change.put("imageUrl",chosen.getString("url"))
+    }
     if(height>=0 && (change.optString("output").ifBlank{row.getJSONObject("options").getString("output")})=="video"){
      val formats=row.getJSONObject("info").getJSONArray("formats")
      val videos=(0 until formats.length()).map{formats.getJSONObject(it)}.filter{it.optString("vcodec","none")!="none"}
@@ -137,6 +152,15 @@ object Store {
      val sorted=videos.sortedByDescending{edge(it)}
      val selected=if(height==0)sorted.firstOrNull() else sorted.firstOrNull{edge(it)<=height}?:sorted.lastOrNull()
      change.put("videoFormat",selected?.getString("format_id")?:"").put("audioTrack","")
+    }
+    val language=change.optString("audioLanguage");change.remove("audioLanguage")
+    if(language.isNotBlank()){
+     val fs=info.getJSONArray("formats")
+     val track=(0 until fs.length()).map{fs.getJSONObject(it)}.filter{it.optString("vcodec")=="none" && it.optString("acodec","none")!="none" && it.optString("language").substringBefore('-').equals(language,true)}.maxByOrNull{it.optDouble("abr",0.0)}
+     if(track!=null){change.put("audioTrack",track.getString("format_id"))
+      val v=change.optString("videoFormat",row.getJSONObject("options").optString("videoFormat"))
+      if((0 until fs.length()).any{fs.getJSONObject(it).optString("format_id")==v && fs.getJSONObject(it).optString("acodec","none")!="none"})change.put("videoFormat","")
+     }
     }
     patch(id,change,persist=false)
    }
@@ -150,12 +174,15 @@ object Store {
  @Synchronized fun patch(id:String,patch:JSONObject,persist:Boolean=true) {
   val row=rows[id]?:error("Missing item");require(!Engine.isWorking(id) && row.optString("status") !in listOf("downloading","queued","fetching")){"Pause before editing"}
   val old=row.getJSONObject("options");val next=JSONObject(old.toString())
-  val allowed=setOf("output","videoFormat","audioTrack","audioOutput","bitrate","container","imageOutput","imageUrl","start","end","thumbnail","subtitles","subtitleLanguage","accurate","autoSubtitles","embedSubs","embedMetadata","filename","folder")
+  val allowed=setOf("output","videoFormat","audioTrack","audioOutput","bitrate","container","imageOutput","imageUrl","start","end","thumbnail","subtitles","subtitleLanguage","accurate","autoSubtitles","embedSubs","embedMetadata","filename","folder","targetMode","targetValue","thumbFormat")
   for(k in patch.keys()) {require(k in allowed);next.put(k,patch.get(k))}
   require(next.getString("output") in Safety.formats && next.getString("audioOutput") in Safety.audio && next.getString("container") in Safety.containers && next.getString("imageOutput") in Safety.images)
   require(next.getInt("bitrate") in listOf(0,64,80,96,112,128,160,192,224,256,320))
   require(Regex("[a-zA-Z0-9,-]{1,32}").matches(next.getString("subtitleLanguage")))
   Safety.range(next.getDouble("start"),next.getDouble("end"),row.optJSONObject("info")?.optDouble("duration",0.0)?:0.0)
+  if(old.optString("output")!=next.optString("output") && !patch.has("targetMode"))next.put("targetMode","")
+  require(next.optString("thumbFormat","jpg") in setOf("jpg","png","webp"))
+  ExportTarget.validate(next,(next.optDouble("end").takeIf{it>0}?:row.optJSONObject("info")?.optDouble("duration",0.0)?:0.0)-next.optDouble("start"))
   val filename=next.optString("filename")
   require(filename.length<=100 && (filename.isBlank() || Safety.name(filename)==filename)){"Use a filename without slashes or special characters"}
   val folder=next.optString("folder")

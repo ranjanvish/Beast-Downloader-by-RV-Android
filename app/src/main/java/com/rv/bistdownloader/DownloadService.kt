@@ -34,6 +34,7 @@ class DownloadService:Service(){
   return NotificationCompat.Builder(this,"downloads").setSmallIcon(R.drawable.ic_bist).setLargeIcon(android.graphics.BitmapFactory.decodeResource(resources,R.drawable.rv_logo)).setContentTitle("Beast Downloader by RV").setContentText("${active.size} active · Tap to manage downloads").setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).build()
  }
  private fun schedule(){
+  if(workers.isShutdown)return
   getSystemService(NotificationManager::class.java).notify(7,notification())
   val cm=getSystemService(ConnectivityManager::class.java);val network=cm.getNetworkCapabilities(cm.activeNetwork)
   if(network==null || !network.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))return
@@ -42,8 +43,9 @@ class DownloadService:Service(){
   for(row in Store.all().filter{it.optString("status")=="queued"}) {
    if(active.size>=limit)break
    val id=row.getString("id");if(!active.add(id))continue
-   Engine.stopped.remove(id)
-   Store.update(id){it.put("status","downloading").put("error","").put("detail","Preparing download…")}
+   var claimed=false
+   Store.update(id){if(it.optString("status")=="queued"){Engine.stopped.remove(id);claimed=true;it.put("status","downloading").put("error","").put("detail","Preparing download…")}}
+   if(!claimed){active.remove(id);continue}
    workers.execute{try{Engine.download(id)}catch(e:Exception){Store.update(id){if(it.optString("status")!="paused" && it.optString("status")!="cancelled")it.put("status","failed").put("error",(e.message?:"Download failed").takeLast(500))}}finally{active.remove(id);handler.post{schedule()}}}
   }
  }

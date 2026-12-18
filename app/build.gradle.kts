@@ -10,8 +10,8 @@ android {
   applicationId = "com.rv.bistdownloader"
   minSdk = 33
   targetSdk = 36
-  versionCode = 8
-  versionName = "3.1.0"
+  versionCode = 83
+  versionName = "8.3"
   ndk { abiFilters += if(testAbi == null) listOf("arm64-v8a", "armeabi-v7a") else listOf(testAbi) }
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
  }
@@ -44,3 +44,4 @@ dependencies {
  implementation("androidx.media3:media3-ui:1.8.0")
  testImplementation("junit:junit:4.13.2")
 }
+

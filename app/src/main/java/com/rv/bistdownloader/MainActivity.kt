@@ -28,9 +28,11 @@ class MainActivity:ComponentActivity(){
  private val jobs=Executors.newFixedThreadPool(3)
  private var shared=""
  private var folderItem:String?=null
+ private var bulkFolder:JSONArray?=null
  private val folderPicker=registerForActivityResult(ActivityResultContracts.OpenDocumentTree()){uri->
   if(uri!=null){contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION);val id=folderItem
-   if(id==null){Store.settings.put("folder",uri.toString());Store.save()}else runCatching{Store.patch(id,JSONObject().put("folder",uri.toString()))}.onFailure{Toast.makeText(this,it.message,Toast.LENGTH_LONG).show()}
+   val ids=bulkFolder;bulkFolder=null
+   if(ids!=null){runCatching{Store.bulkPatch(ids,JSONObject().put("folder",uri.toString()),-1)}.onFailure{Toast.makeText(this,it.message,Toast.LENGTH_LONG).show()}}else if(id==null){Store.settings.put("folder",uri.toString());Store.save()}else runCatching{Store.patch(id,JSONObject().put("folder",uri.toString()))}.onFailure{Toast.makeText(this,it.message,Toast.LENGTH_LONG).show()}
    folderItem=null;send(JSONObject().put("event","refresh"))}
  }
 
@@ -64,6 +66,7 @@ class MainActivity:ComponentActivity(){
  override fun onCreate(state:Bundle?){super.onCreate(state)
   window.decorView.setOnApplyWindowInsetsListener{v,insets->v.setPadding(insets.systemWindowInsetLeft,insets.systemWindowInsetTop,insets.systemWindowInsetRight,insets.systemWindowInsetBottom);insets.consumeSystemWindowInsets()}
   web=WebView(this);setContentView(web)
+  onBackPressedDispatcher.addCallback(this,object:androidx.activity.OnBackPressedCallback(true){override fun handleOnBackPressed(){web.evaluateJavascript("window.onAndroidBack ? window.onAndroidBack() : false"){handled->if(handled!="true")moveTaskToBack(true)}}})
   WebView.setWebContentsDebuggingEnabled((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)
   web.settings.apply{javaScriptEnabled=true;domStorageEnabled=true;allowFileAccess=false;allowContentAccess=false;javaScriptCanOpenWindowsAutomatically=false;setSupportMultipleWindows(false);mixedContentMode=WebSettings.MIXED_CONTENT_NEVER_ALLOW;mediaPlaybackRequiresUserGesture=true;cacheMode=WebSettings.LOAD_NO_CACHE}
   val assets=WebViewAssetLoader.Builder().addPathHandler("/assets/",WebViewAssetLoader.AssetsPathHandler(this)).build()
@@ -96,9 +99,11 @@ class MainActivity:ComponentActivity(){
  private fun command(req:JSONObject):Any {
   val op=req.getString("action");val body=req.optJSONObject("body")?:JSONObject();val id=body.optString("id")
   return when(op){
-   "snapshot" -> Store.snapshot(body.optLong("revision",-1)).put("settings",JSONObject(Store.settings.toString())).put("shared",shared.also{shared=""}).put("version","3.1.0").put("hasCookies",java.io.File(noBackupFilesDir,"cookies.txt").exists())
+   "snapshot" -> Store.snapshot(body.optLong("revision",-1)).put("settings",JSONObject(Store.settings.toString())).put("shared",shared.also{shared=""}).put("version","8.3").put("hasCookies",java.io.File(noBackupFilesDir,"cookies.txt").exists())
 
 
+   "thumbnail" -> Thumbnail.data(id)
+   "updates" -> {runOnUiThread{startActivity(Intent(this,UpdatesActivity::class.java))};true}
    "scanImages" -> Engine.scanImages(body.getString("url"))
    "addImages" -> Store.addImages(body.getJSONArray("urls"))
    "importCookies" -> {runOnUiThread{cookiePicker.launch(arrayOf("text/plain"))};true}
@@ -122,7 +127,7 @@ class MainActivity:ComponentActivity(){
    "relink" -> {Store.relink(id,body.getString("url"));true}
    "remove" -> {Store.remove(id);true}
    "preview" -> {require(Store.get(id).optJSONObject("info")!=null){"Fetch first"};runOnUiThread{startActivity(Intent(this,PreviewActivity::class.java).putExtra("id",id).putExtra("theme",body.optString("theme")))};true}
-   "folder" -> {runOnUiThread{folderItem=body.optString("id").ifBlank{null};folderPicker.launch(null)};true}
+   "folder" -> {runOnUiThread{bulkFolder=body.optJSONArray("ids");folderItem=body.optString("id").ifBlank{null};folderPicker.launch(null)};true}
    "settings" -> {Store.settings.put("editorCompatible",body.optBoolean("editorCompatible")).put("wifiOnly",body.optBoolean("wifiOnly")).put("concurrency",body.optInt("concurrency",2).coerceIn(1,3)).put("autoDownload",body.optBoolean("autoDownload")).put("speedLimit",body.optInt("speedLimit").coerceIn(0,51200)).put("checkSubscriptions",body.optBoolean("checkSubscriptions"));Store.save();FeedCheckService.schedule(this);true}
    "clipboard" -> {val result=java.util.concurrent.CompletableFuture<String>();runOnUiThread{val cm=getSystemService(ClipboardManager::class.java);result.complete(cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty().take(16000))};result.get(5,java.util.concurrent.TimeUnit.SECONDS)}
    "open" -> {
@@ -139,3 +144,4 @@ class MainActivity:ComponentActivity(){
  }
  override fun onDestroy(){if(::web.isInitialized){if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))WebViewCompat.removeWebMessageListener(web,"Beast");web.destroy()};jobs.shutdown();super.onDestroy()}
 }
+

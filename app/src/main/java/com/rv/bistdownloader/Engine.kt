@@ -63,14 +63,18 @@ object Engine {
  }
  fun imageLink(url:String)=Regex("(?i)\\.(jpg|jpeg|png|webp|gif|avif)(?:\\?|$)").containsMatchIn(url)
  private fun formatsOf(info:JSONObject):JSONArray {
-  val formats=info.optJSONArray("formats")
-  if(formats!=null && formats.length()>0)return formats
-  if(info.optString("url").isBlank())return JSONArray()
-  val f=JSONObject(info.toString());if(!f.has("format_id"))f.put("format_id","source")
-  val audio=info.optString("ext") in Safety.audio
-  if(!f.has("vcodec"))f.put("vcodec",if(audio)"none" else "unknown")
-  if(!f.has("acodec"))f.put("acodec","unknown")
-  return JSONArray().put(f)
+  val supplied=info.optJSONArray("formats")
+  val formats=if(supplied!=null && supplied.length()>0)supplied else if(info.optString("url").isNotBlank())JSONArray().put(info) else return JSONArray()
+  val result=JSONArray()
+  for(i in 0 until minOf(formats.length(),500)){
+   val f=JSONObject(formats.getJSONObject(i).toString())
+   if(!f.has("format_id"))f.put("format_id","source")
+   // Generic direct-file extractors often omit codecs even inside a formats array.
+   f.put("vcodec",MediaHints.videoCodec(if(f.isNull("vcodec"))null else f.optString("vcodec"),f.optString("ext")))
+   if(f.isNull("acodec") || f.optString("acodec").isBlank())f.put("acodec","unknown")
+   result.put(f)
+  }
+  return result
  }
  private fun inspectSource(id:String) {
   val row=Store.get(id);val url=Safety.publicUrl(row.getString("url"))
@@ -88,10 +92,13 @@ object Engine {
    val f=formats.getJSONObject(i);if(f.optBoolean("has_drm") || runCatching{Safety.formatId(f.optString("format_id"))}.isFailure)continue
    val item=JSONObject();for(k in listOf("format_id","url","ext","height","width","fps","acodec","vcodec","language","format_note","filesize","filesize_approx","abr","tbr","protocol","http_headers")){if(f.has(k)&&!f.isNull(k))item.put(k,f.get(k))};compact.put(item)
   }
-  val clean=JSONObject().put("fetchedAt",System.currentTimeMillis()).put("formats",compact).put("duration",info.optDouble("duration",0.0)).put("thumbnail",info.optString("thumbnail")).put("thumbnails",info.optJSONArray("thumbnails")?:JSONArray()).put("subtitles",info.optJSONObject("subtitles")?:JSONObject()).put("http_headers",info.optJSONObject("http_headers")?:JSONObject())
+  val clean=JSONObject().put("fetchedAt",System.currentTimeMillis()).put("formats",compact).put("duration",info.optDouble("duration",0.0)).put("thumbnail",info.optString("thumbnail")).put("thumbnails",info.optJSONArray("thumbnails")?:JSONArray()).put("subtitles",JSONObject().apply{info.optJSONObject("subtitles")?.keys()?.forEach{put(it,true)}}).put("automatic_captions",JSONObject().apply{info.optJSONObject("automatic_captions")?.keys()?.forEach{put(it,true)}}).put("http_headers",info.optJSONObject("http_headers")?:JSONObject())
   val last=row.optDouble("pasteLast",0.0)
   if(last>0)require(clean.optDouble("duration")>0){"Source duration is needed for a last-seconds clip"}
-  Store.update(id){if(last>0){val duration=clean.getDouble("duration");it.getJSONObject("options").put("start",(duration-last).coerceAtLeast(0.0)).put("end",duration);it.remove("pasteLast")};it.put("title",info.optString("title","Media").take(250)).put("info",clean).put("status","ready").put("error","")}
+  val audioOnly=compact.length()>0 && (0 until compact.length()).all{compact.getJSONObject(it).optString("vcodec")=="none"}
+  clean.put("audioOnly",audioOnly)
+  Store.update(id){if(audioOnly && it.getJSONObject("options").optString("output")=="video")it.getJSONObject("options").put("output","audio").put("targetMode","")
+   if(last>0){val duration=clean.getDouble("duration");it.getJSONObject("options").put("start",(duration-last).coerceAtLeast(0.0)).put("end",duration);it.remove("pasteLast")};it.put("title",info.optString("title","Media").take(250)).put("info",clean).put("status","ready").put("error","")}
  }
  fun playlist(url:String,id:String?=null):List<String> {
   init(Store.context)
@@ -125,7 +132,7 @@ object Engine {
   if(output=="image") {
    val image=options.optString("imageUrl").ifBlank{if(info.optBoolean("directImage"))row.getString("url") else info.optString("thumbnail")}
    require(image.isNotBlank()){ "No image is available" }
-   imageDownload(id,image,directory,options.getString("imageOutput"))
+   ExportTarget.image(imageDownload(id,image,directory,if(options.optString("targetMode").isBlank())options.getString("imageOutput") else "original"),options)
   } else {
    init(Store.context)
    val request=request(row.getString("url"))
@@ -147,18 +154,19 @@ object Engine {
     require(a.isBlank() || v.isBlank() || selected?.optString("acodec","none")=="none" || a==v){"Choose a video-only resolution to use a separate audio track"}
     val selector=if(v.isBlank()) if(a.isBlank()) "bestvideo+bestaudio/best" else "bestvideo+$a" else if(selected?.optString("acodec","none")=="none") "$v+${a.ifBlank{"bestaudio"}}/$v" else v
     request.addOption("-f",selector)
-    val container=options.getString("container");if(container!="auto")request.addOption("--merge-output-format",container)
+    val container=options.getString("container");if(container!="auto"){request.addOption("--merge-output-format",container);request.addOption("--remux-video",container)}
    }
    val start=options.getDouble("start");val end=options.getDouble("end");Safety.range(start,end,info.optDouble("duration",0.0))
 
-   if(options.optBoolean("thumbnail")){request.addOption("--write-thumbnail");request.addOption("--convert-thumbnails","jpg")}
-   if(options.optBoolean("subtitles")){request.addOption("--write-subs");request.addOption("--sub-langs",options.getString("subtitleLanguage"));request.addOption("--convert-subs","srt")}
+   if(options.optBoolean("thumbnail")){request.addOption("--write-thumbnail");request.addOption("--convert-thumbnails",options.optString("thumbFormat","jpg"))}
+   if(options.optBoolean("subtitles")||options.optBoolean("autoSubtitles")||options.optBoolean("embedSubs")){if(options.optBoolean("subtitles")||options.optBoolean("embedSubs"))request.addOption("--write-subs");request.addOption("--sub-langs",options.getString("subtitleLanguage"));request.addOption("--convert-subs","srt")}
    NativeEngine.getInstance().execute(request,id){progress,_,line->stopped(id);Store.progress(id,progress,line)}
 
   }
   stopped(id)
   // Keep downloaded source intact: retries must not trim or transcode an already processed clip.
-  val processing=output!="image" && (options.getDouble("start")>0 || options.getDouble("end")>0 || (output=="video" && row.optBoolean("editorCompatible")))
+  val custom=options.optString("targetMode").isNotBlank()
+  val processing=output!="image" && (custom || options.getDouble("start")>0 || options.getDouble("end")>0 || (output=="video" && row.optBoolean("editorCompatible")))
   val ready=if(processing) File(directory,"ready").apply{mkdirs()} else directory
   if(processing){
   for(old in ready.listFiles().orEmpty()){require(old.canonicalFile.parentFile==ready.canonicalFile && !java.nio.file.Files.isSymbolicLink(old.toPath()));check(old.isFile && old.delete())}
@@ -167,17 +175,23 @@ object Engine {
   for(source in originals){stopped(id);source.copyTo(File(ready,source.name))}
   
    val start=options.getDouble("start");val end=options.getDouble("end")
-   if(start>0 || end>0){stopped(id);Store.progress(id,100f,"Preparing selected clip…");NativeEngine.trim(ready,start,end,options.optBoolean("accurate"),id)}
-   if(output=="video" && row.optBoolean("editorCompatible")){stopped(id);Store.progress(id,100f,"Preparing PC-compatible MP4…");NativeEngine.editorVideo(ready,id)}
+   if(start>0 || end>0){
+    for(sub in ready.listFiles().orEmpty().filter{it.extension=="srt"}){
+     require(sub.length()<=4000000){"Subtitle track too large to trim"}
+     val cues=MediaTools.captions(sub.readText(),start,end)
+     if(cues.isEmpty())check(sub.delete()) else sub.writeText(MediaTools.render(cues,false))
+    }
+    stopped(id);Store.progress(id,100f,"Preparing selected clip…");NativeEngine.trim(ready,start,end,options.optBoolean("accurate"),id)}
+   if(custom){stopped(id);Store.progress(id,100f,"Preparing custom export…");ExportTarget.encode(ready,id,options,(end.takeIf{it>0}?:info.optDouble("duration",0.0))-start)}else if(output=="video" && row.optBoolean("editorCompatible")){stopped(id);Store.progress(id,100f,"Preparing PC-compatible MP4…");NativeEngine.editorVideo(ready,id)}
   }
   stopped(id)
   val files=ready.listFiles().orEmpty().filter{Safety.safeExport(it,ready)}
   require(files.isNotEmpty()){"No supported media file was produced"}
   val exports=JSONArray()
   for(file in files){stopped(id);exports.put(JSONObject().put("uri",publish(file,options.optString("filename").ifBlank{row.optString("title")},id).toString()).put("name",file.name).put("path",file.path).put("bytes",file.length()))}
-  Store.update(id){it.put("status","completed").put("progress",100).put("files",exports).put("detail","Saved").put("error","")}
+  Store.update(id){val key=if(options.optDouble("start")>0||options.optDouble("end")>0)"clipCount" else "fullCount";it.put(key,it.optInt(key)+1).put("completedAt",System.currentTimeMillis()).put("status","completed").put("progress",100).put("files",exports).put("detail","Saved").put("error","")}
  }
- private fun publish(file:File,title:String,id:String):Uri {
+ fun publish(file:File,title:String,id:String):Uri {
   require(Safety.safeExport(file,file.parentFile!!)){"Unsupported output file"}
   val context=Store.context;val name="${Safety.name(title)}-${id.take(6)}-${file.name}"
   val mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())?:"application/octet-stream"
@@ -196,7 +210,7 @@ object Engine {
   }
   return androidx.core.content.FileProvider.getUriForFile(context,"${context.packageName}.files",file)
  }
- fun preview(id:String):JSONObject {
+ fun preview(id:String,limit:Int=0):JSONObject {
   val row=Store.get(id);val info=row.optJSONObject("info")?:error("Fetch first")
   val options=row.getJSONObject("options")
   if(info.optBoolean("directImage") || options.optString("output")=="image")return JSONObject().put("image",Safety.publicUrl(options.optString("imageUrl").ifBlank{info.optString("thumbnail")}))
@@ -206,9 +220,11 @@ object Engine {
   val fs=formatsOf(response)
   val usable=(0 until fs.length()).map{fs.getJSONObject(it)}.filter{it.optString("url").startsWith("https://") && !it.optBoolean("has_drm")}
   val videos=usable.filter{it.optString("vcodec","none")!="none"};val audios=usable.filter{it.optString("vcodec","none")=="none" && it.optString("acodec","none")!="none"}
-  val selectedVideo=videos.find{it.optString("format_id")==options.optString("videoFormat")}
+  val selectedVideo=if(limit>0)null else videos.find{it.optString("format_id")==options.optString("videoFormat")}
   val candidates=if(options.optString("audioTrack").isNotBlank())videos.filter{it.optString("acodec","none")=="none"} else videos
-  val video=selectedVideo ?: candidates.filter{it.optInt("height")<=1080}.maxByOrNull{it.optInt("height")} ?: videos.firstOrNull()
+  val ceiling=if(limit>0)limit else 1080
+  fun edge(f:JSONObject)=minOf(f.optInt("height",Int.MAX_VALUE),f.optInt("width",Int.MAX_VALUE))
+  val video=selectedVideo ?: candidates.filter{edge(it)<=ceiling}.maxByOrNull{edge(it)} ?: candidates.minByOrNull{edge(it)} ?: videos.firstOrNull()
   val audio=audios.find{it.optString("format_id")==options.optString("audioTrack")} ?: audios.maxByOrNull{it.optDouble("abr",0.0)}
   val result=JSONObject().put("headers",response.optJSONObject("http_headers")?:JSONObject())
   if(options.optString("output")=="audio")result.put("video",Safety.publicUrl((audio?:video?:error("No playable audio")).getString("url")))

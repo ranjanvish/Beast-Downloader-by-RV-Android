@@ -42,8 +42,18 @@ object SafeHttp {
   fun disconnect()=close()
   override fun close(){response.close()}
  }
+ fun sourceBytes(url:String):Long {
+  val req=Request.Builder().url(Safety.url(url)).head().header("Accept-Encoding","identity").build()
+  val call=client.newCall(req)
+  call.timeout().timeout(8,TimeUnit.SECONDS)
+  return call.execute().use{r->
+   val type=r.header("Content-Type").orEmpty().lowercase()
+   require(r.code==200 && !type.contains("html") && !type.contains("mpegurl") && !type.contains("dash+xml"))
+   r.header("Content-Length")?.toLongOrNull()?.takeIf{it in 1L..10000000000000L}?:error("Size unavailable")
+  }
+ }
  fun open(raw:String,range:Long=0):Stream {
-  val request=Request.Builder().url(Safety.url(raw)).header("User-Agent","BeastDownloader/1.0.2")
+  val request=Request.Builder().url(Safety.url(raw)).header("User-Agent","BeastDownloader/8.3")
   if(range>0)request.header("Range","bytes=$range-")
   val response=client.newCall(request.build()).execute()
   if(!response.isSuccessful || response.body==null){val code=response.code;response.close();error("Server returned $code")}

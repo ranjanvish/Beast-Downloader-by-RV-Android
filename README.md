@@ -12,14 +12,21 @@ Download the signed APK for Android 13+ from [Latest release](https://github.com
 
 | Version | Supported processors | Release notes and APK |
 | --- | --- | --- |
-| **v3.3.0 (Latest)** | ARM64 and ARM32 | [In-app updates, version history and improved download interface](https://github.com/ranjanvish/Beast-Downloader-by-RV-Android/releases/tag/v3.3.0) |
+| **v8.3 (Latest)** | ARM64 and ARM32 | [Clip preview, caption search, custom exports and batch tools](https://github.com/ranjanvish/Beast-Downloader-by-RV-Android/releases/tag/v8.3) |
+| v3.3.0 | ARM64 and ARM32 | [In-app updates, version history and improved download interface](https://github.com/ranjanvish/Beast-Downloader-by-RV-Android/releases/tag/v3.3.0) |
 | v3.1.0 | ARM64 and ARM32 | [New mobile interface and batch downloads](https://github.com/ranjanvish/Beast-Downloader-by-RV-Android/releases/tag/v3.1.0) |
 | v3.0.2 | ARM64 and ARM32 | [Bulk timecoded clips, subscriptions and download improvements](https://github.com/ranjanvish/Beast-Downloader-by-RV-Android/releases/tag/v3.0.2) |
 | v1.0.3 | ARM64, ARM32, x86 and x86-64 | [Four-architecture release](https://github.com/ranjanvish/Beast-Downloader-by-RV-Android/releases/tag/v1.0.3) |
 
+## Android v8.3
+
+Open a link to preview it. Choose **Full video** or **Select clip** to set the range, play it on repeat and adjust the start and end. **More options** includes preview quality, playback speed, source size, caption search, transcript export and output size or bitrate targets.
+
+For multiple links, go to **Downloads > Search & batch actions**. Filter the list before selecting items to apply one folder, audio language, quality or subtitle preference. See the [v8.3 guide](docs/Android-8.3.md) for changes and device limits.
+
 ## App updates
 
-In v3.3.0, open **Settings > App updates & version history** to check GitHub releases, read changes and download a selected APK. Android asks for installation permission and confirmation. Older releases remain downloadable; Android generally blocks installing an older version over a newer one. The new updater flow has not yet been tested end-to-end on a physical phone.
+From v3.3.0 onward, open **Settings > App updates & version history** to check GitHub releases, read changes and download a selected APK. Android asks for installation permission and confirmation. Older releases remain downloadable; Android generally blocks installing an older version over a newer one. The new updater flow has not yet been tested end-to-end on a physical phone.
 
 ## Original or PC-compatible output
 
@@ -29,9 +36,9 @@ Clips currently download the full source first and then cut locally. A short sav
 
 ## Privacy and limits
 
-No accounts, ads or analytics. Public HTTPS links only. Android may limit long background downloads. v3.1.0 supports imported cookies and optional scheduled subscription checks. Live and DRM streams are unsupported. Source-host availability and device codecs vary.
+No accounts, ads or analytics. Public HTTPS links only. Android may limit long background downloads. The app supports imported cookies and optional scheduled subscription checks. Live and DRM streams are unsupported. Source-host availability and device codecs vary.
 
-Minimum API 33; target API 36. Runtime validation used an Android 15 x86-64 emulator; this is not certification for every phone/version. Earlier four-architecture builds passed preview, download, conversion and clip checks there. For v3.0.2, installation and two-range queue creation were verified; physical ARM phone download tests remain pending. Security checks are scoped; no app can be promised immune to unknown vulnerabilities.
+Minimum API 33 and target API 36. The release APK supports ARM64 and ARM32. Automated tests and an Android 15 x86-64 emulator covered the interface and sample media exports using a separate debug build. Physical ARM phone and Android 16 upgrade testing is still pending. Caption search uses available source tracks. Desktop speech models and Windows editor integration are excluded.
 
 ## Ownership and licenses
 
@@ -39,6 +46,6 @@ Original app/branding: © 2026 Ranjan Vishwakarma. You may download and use offi
 
 ## Source/build layout
 
-`app/src` contains the Android shell/UI and bundled scripts. `scripts/refresh_native.py` prepares four checksum-verified native runtime bundles from the pinned official Termux indexes in `work/runtime-refresh`. Run it with `aarch64 arm i686 x86_64` using Python on a development machine before building; it downloads native dependencies and generates JNI binaries/runtime assets. Native sources/patches/build recipes are distributed separately under their original licenses.
+`app/src` contains the Android shell/UI and bundled scripts. `scripts/refresh_native.py` prepares four checksum-verified native runtime bundles from the pinned official Termux indexes in `work/runtime-refresh`. For the ARM release, run it with `aarch64 arm` using Python on a development machine before building; it downloads native dependencies and generates JNI binaries/runtime assets. Native sources/patches/build recipes are distributed separately under their original licenses.
 
 Build prerequisites: JDK 17+, Android SDK platform 36, Gradle 8.13. Configure your local SDK path and your own signing credentials when authorized to build; production signing keys are intentionally not published. The Gradle Android release tasks are `testReleaseUnitTest lintRelease assembleRelease`. Local SDK/JDK caches, signing keys, private reports and temporary files are excluded from this repository.
